@@ -584,7 +584,28 @@ const RawLightCurveAnalyzer: React.FC<RawLightCurveAnalyzerProps> = ({ apiBaseUr
               </div>
 
               {detectedSignals.map((sig, idx) => (
-                <div key={sig.signal_id || idx} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div key={sig.signal_id || idx} className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    {sig.detected_period_days != null && (
+                      <span className="telemetry-badge">
+                        <span className="text-[var(--text-muted)]">P</span>
+                        <span>= {Number(sig.detected_period_days).toFixed(2)} d</span>
+                      </span>
+                    )}
+                    {sig.sde != null && (
+                      <span className="telemetry-badge">
+                        <span className="text-[var(--text-muted)]">SDE</span>
+                        <span>= {Number(sig.sde).toFixed(1)}</span>
+                      </span>
+                    )}
+                    {sig.bls_snr != null && (
+                      <span className="telemetry-badge">
+                        <span className="text-[var(--text-muted)]">SNR</span>
+                        <span>= {Number(sig.bls_snr).toFixed(1)}</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-3.5 rounded-xl bg-[var(--bg-deep)] border border-[var(--border-hairline)]">
                     <span className="block text-[11px] text-[var(--text-muted)]">Time Between Transits</span>
                     <span className="text-base font-mono font-medium text-[var(--text-primary)]">
@@ -609,6 +630,7 @@ const RawLightCurveAnalyzer: React.FC<RawLightCurveAnalyzerProps> = ({ apiBaseUr
                       {fmtVal(sig.observed_transits, '', 0)}
                     </span>
                   </div>
+                </div>
                 </div>
               ))}
             </div>

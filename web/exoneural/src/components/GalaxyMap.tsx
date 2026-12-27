@@ -756,6 +756,18 @@ export const GalaxyMap: React.FC<GalaxyMapProps> = ({
                       {archiveBadge.label}
                     </span>
                   )}
+                  {latest.detected_period_days != null && (
+                    <span className="telemetry-badge">
+                      <span className="text-slate-400">P</span>
+                      <span>= {latest.detected_period_days.toFixed(2)} d</span>
+                    </span>
+                  )}
+                  {latest.bls_snr != null && (
+                    <span className="telemetry-badge">
+                      <span className="text-slate-400">SNR</span>
+                      <span>= {latest.bls_snr.toFixed(1)}</span>
+                    </span>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2 rounded-lg bg-slate-900/70">

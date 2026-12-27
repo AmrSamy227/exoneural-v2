@@ -478,9 +478,31 @@ const PlanetAnalysis: React.FC<PlanetAnalysisProps> = ({
             {/* C. Transit Detection Metrics */}
             <TiltedCard maxTilt={2} className="p-4 sm:p-6">
               <div className="space-y-3 sm:space-y-4">
-                <h3 className="text-sm sm:text-base font-medium text-[var(--text-primary)]">
-                  Transit Detection Metrics (Measured by ExoNeural)
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm sm:text-base font-medium text-[var(--text-primary)]">
+                    Transit Detection Metrics (Measured by ExoNeural)
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {res.detection?.detected_period_days != null && (
+                      <span className="telemetry-badge">
+                        <span className="text-[var(--text-muted)]">P</span>
+                        <span>= {Number(res.detection.detected_period_days).toFixed(2)} d</span>
+                      </span>
+                    )}
+                    {res.detection?.sde != null && (
+                      <span className="telemetry-badge">
+                        <span className="text-[var(--text-muted)]">SDE</span>
+                        <span>= {Number(res.detection.sde).toFixed(1)}</span>
+                      </span>
+                    )}
+                    {res.detection?.bls_snr != null && (
+                      <span className="telemetry-badge">
+                        <span className="text-[var(--text-muted)]">SNR</span>
+                        <span>= {Number(res.detection.bls_snr).toFixed(1)}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 text-xs">
                   {[
                     { label: 'Orbital Period', value: fmt(res.detection?.detected_period_days, ' d', 6) },

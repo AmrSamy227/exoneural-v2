@@ -99,8 +99,13 @@ export const TiltedCard: React.FC<TiltedCardProps> = ({
                 transformStyle: 'preserve-3d',
               }
         }
-        className={`relative overflow-hidden bg-white/[0.025] backdrop-blur-[6px] border border-white/15 hover:border-sky-400/40 rounded-xl hover:rounded-2xl transition-[border-color,border-radius,box-shadow] duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_16px_40px_rgba(2,8,20,0.55),inset_0_1px_0_rgba(125,211,252,0.16)] ${className}`}
+        className={`relative overflow-hidden bg-gradient-to-b from-white/[0.04] to-white/[0.015] backdrop-blur-[6px] border border-white/15 hover:border-sky-400/40 rounded-xl hover:rounded-2xl transition-[border-color,border-radius,box-shadow] duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_16px_40px_rgba(2,8,20,0.55),inset_0_1px_0_rgba(125,211,252,0.16)] ${className}`}
       >
+        {/* Top 1px specular highlight */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-6 top-0 h-px z-10 bg-gradient-to-r from-transparent via-sky-300/35 to-transparent"
+        />
         {/* Cursor-following radial spotlight */}
         {!shouldReduceMotion && (
           <motion.div

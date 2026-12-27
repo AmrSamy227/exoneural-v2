@@ -77,7 +77,9 @@ def test_mast_successful_retrieval_and_cache(tmp_path):
 
     with patch("astroquery.mast.Observations.query_criteria", return_value=[{"obs_id": "1"}]), patch(
         "astroquery.mast.Observations.get_product_list", return_value=fake_products
-    ), patch("raw_lightcurve_src.mast_download.requests.get", return_value=fake_resp) as mock_get:
+    ), patch("raw_lightcurve_src.mast_download.requests.Session") as mock_session_cls:
+        mock_get = mock_session_cls.return_value.__enter__.return_value.get
+        mock_get.return_value = fake_resp
         paths = download_kepler_fits(11446443, raw_dir=raw_dir, cache_path=cache_path, max_quarters=1)
 
     assert len(paths) == 1
@@ -105,9 +107,11 @@ def test_mast_http_503_retries_then_succeeds(tmp_path):
 
     with patch("astroquery.mast.Observations.query_criteria", return_value=[{"obs_id": "1"}]), patch(
         "astroquery.mast.Observations.get_product_list", return_value=fake_products
-    ), patch("raw_lightcurve_src.mast_download.requests.get", side_effect=[fail_resp, ok_resp]) as mock_get, patch(
+    ), patch("raw_lightcurve_src.mast_download.requests.Session") as mock_session_cls, patch(
         "raw_lightcurve_src.mast_download.time.sleep"
     ) as mock_sleep:
+        mock_get = mock_session_cls.return_value.__enter__.return_value.get
+        mock_get.side_effect = [fail_resp, ok_resp]
         paths = download_kepler_fits(11446443, raw_dir=str(tmp_path / "raw"), retries=3)
 
     assert len(paths) == 1
@@ -131,9 +135,11 @@ def test_mast_http_404_no_retry_and_cleans_part_file(tmp_path):
     raw_dir = tmp_path / "raw"
     with patch("astroquery.mast.Observations.query_criteria", return_value=[{"obs_id": "1"}]), patch(
         "astroquery.mast.Observations.get_product_list", return_value=fake_products
-    ), patch("raw_lightcurve_src.mast_download.requests.get", return_value=not_found_resp) as mock_get, patch(
+    ), patch("raw_lightcurve_src.mast_download.requests.Session") as mock_session_cls, patch(
         "raw_lightcurve_src.mast_download.time.sleep"
     ) as mock_sleep:
+        mock_get = mock_session_cls.return_value.__enter__.return_value.get
+        mock_get.return_value = not_found_resp
         with pytest.raises(MastRetrievalError) as exc_info:
             download_kepler_fits(11446443, raw_dir=str(raw_dir), retries=3)
 
@@ -165,10 +171,12 @@ def test_mast_network_timeout_and_job_failure_logging(tmp_path, caplog):
     # Wait for background thread or run _run_kic_pipeline deterministically
     with patch("astroquery.mast.Observations.query_criteria", return_value=[{"obs_id": "1"}]), patch(
         "astroquery.mast.Observations.get_product_list", return_value=fake_products
-    ), patch(
-        "raw_lightcurve_src.mast_download.requests.get",
-        side_effect=requests.exceptions.Timeout("Read timed out"),
-    ), patch("raw_lightcurve_src.mast_download.time.sleep"):
+    ), patch("raw_lightcurve_src.mast_download.requests.Session") as mock_session_cls, patch(
+        "raw_lightcurve_src.mast_download.time.sleep"
+    ):
+        mock_session_cls.return_value.__enter__.return_value.get.side_effect = requests.exceptions.Timeout(
+            "Read timed out"
+        )
         mgr._run_kic_pipeline(job["job_id"], 11446443)
 
     stored = mgr.get_job(job["job_id"])
@@ -224,9 +232,11 @@ def test_cached_fits_not_redownloaded_when_second_file_retries(tmp_path):
 
     with patch("astroquery.mast.Observations.query_criteria", return_value=[{"obs_id": "1"}]), patch(
         "astroquery.mast.Observations.get_product_list", return_value=fake_products
-    ), patch("raw_lightcurve_src.mast_download.requests.get", side_effect=[fail_resp, ok_resp]) as mock_get, patch(
+    ), patch("raw_lightcurve_src.mast_download.requests.Session") as mock_session_cls, patch(
         "raw_lightcurve_src.mast_download.time.sleep"
     ):
+        mock_get = mock_session_cls.return_value.__enter__.return_value.get
+        mock_get.side_effect = [fail_resp, ok_resp]
         paths = download_kepler_fits(11446443, raw_dir=str(raw_dir), max_quarters=2, retries=3)
 
     assert len(paths) == 2

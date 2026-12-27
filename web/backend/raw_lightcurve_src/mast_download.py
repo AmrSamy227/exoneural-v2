@@ -89,12 +89,15 @@ def _run_with_retry(
     target_name: str,
     retries: int = 3,
     base_delay: float = 1.5,
+    retry_counter: Optional[List[int]] = None,
 ) -> _T:
     last_exc: Optional[Exception] = None
     for attempt in range(1, max(1, retries) + 1):
         try:
             return fn()
         except Exception as exc:
+            if retry_counter is not None and attempt > 1:
+                retry_counter[0] += 1
             last_exc = exc
             status, snippet = _extract_http_details(exc)
             permanent = _is_permanent_error(exc)
@@ -111,6 +114,8 @@ def _run_with_retry(
             )
             if permanent or attempt >= retries:
                 break
+            if retry_counter is not None:
+                retry_counter[0] += 1
             delay = min(base_delay * (2 ** (attempt - 1)), 10.0)
             time.sleep(delay)
 
@@ -153,6 +158,7 @@ def query_kepler_llc_products(
     max_quarters: int = 2,
     timeout: int = 30,
     retries: int = 3,
+    perf_stats: Optional[Dict] = None,
 ) -> List[dict]:
     """Query NASA MAST for Kepler long-cadence (_llc.fits) light-curve products."""
     target_name = format_kic_target(kepid)
@@ -160,12 +166,21 @@ def query_kepler_llc_products(
         with _CACHE_LOCK:
             cache = _load_cache(cache_path)
             if target_name in cache and cache[target_name].get("products"):
+                if perf_stats is not None:
+                    perf_stats["metadata_cache_hit"] = True
+                    perf_stats["mast_query_ms"] = 0.0
+                    perf_stats["product_list_ms"] = 0.0
                 return cache[target_name]["products"][:max_quarters]
+
+    if perf_stats is not None:
+        perf_stats["metadata_cache_hit"] = False
 
     _sanitize_tls_env()
     from astroquery.mast import Observations
 
     with _scoped_portal_timeout(Observations, timeout):
+        q_retries = [0]
+        t_q0 = time.perf_counter()
         obs = _run_with_retry(
             lambda: Observations.query_criteria(
                 obs_collection="Kepler",
@@ -176,18 +191,30 @@ def query_kepler_llc_products(
             kepid=int(kepid),
             target_name=target_name,
             retries=retries,
+            retry_counter=q_retries,
         )
+        if perf_stats is not None:
+            perf_stats["mast_query_ms"] = round((time.perf_counter() - t_q0) * 1000.0, 2)
+            perf_stats["mast_query_retries"] = q_retries[0]
+            perf_stats["n_observations"] = len(obs)
+
         if len(obs) == 0:
             logger.info("MAST query returned 0 observations [kepid=%s target=%s]", kepid, target_name)
             return []
 
+        p_retries = [0]
+        t_p0 = time.perf_counter()
         products = _run_with_retry(
             lambda: Observations.get_product_list(obs),
             stage="get_product_list",
             kepid=int(kepid),
             target_name=target_name,
             retries=retries,
+            retry_counter=p_retries,
         )
+        if perf_stats is not None:
+            perf_stats["product_list_ms"] = round((time.perf_counter() - t_p0) * 1000.0, 2)
+            perf_stats["product_list_retries"] = p_retries[0]
 
     llc_rows = []
     seen_files = set()
@@ -227,6 +254,7 @@ def download_kepler_fits(
     max_quarters: int = 2,
     timeout: int = 60,
     retries: int = 3,
+    perf_stats: Optional[Dict] = None,
 ) -> List[str]:
     """Download up to `max_quarters` Kepler _llc.fits files for `kepid`, using disk cache."""
     _sanitize_tls_env()
@@ -240,6 +268,7 @@ def download_kepler_fits(
         max_quarters=max_quarters,
         timeout=min(timeout, 30),
         retries=retries,
+        perf_stats=perf_stats,
     )
     if not products:
         raise MastRetrievalError(
@@ -249,45 +278,66 @@ def download_kepler_fits(
         )
 
     local_paths: List[str] = []
-    for prod in products:
-        dest = os.path.join(target_dir, prod["filename"])
-        if os.path.exists(dest) and os.path.getsize(dest) > 10_000:
-            logger.info("Using cached FITS: %s", dest)
-            local_paths.append(dest)
-            continue
+    downloaded_bytes = 0
+    dl_retries_total = 0
+    quarters_cached = 0
+    quarters_downloaded = 0
+    t_dl_all0 = time.perf_counter()
+    with requests.Session() as session:
+        for prod in products:
+            dest = os.path.join(target_dir, prod["filename"])
+            if os.path.exists(dest) and os.path.getsize(dest) > 10_000:
+                logger.info("Using cached FITS: %s", dest)
+                local_paths.append(dest)
+                quarters_cached += 1
+                continue
 
-        def _download_one() -> str:
-            tmp_dest = f"{dest}.{uuid.uuid4().hex}.part"
-            try:
-                logger.info("Downloading %s for KIC %s...", prod["filename"], kepid)
-                resp = requests.get(
-                    MAST_DOWNLOAD_URL,
-                    params={"uri": prod["dataURI"]},
-                    timeout=timeout,
-                    stream=True,
-                )
-                resp.raise_for_status()
-                with open(tmp_dest, "wb") as f:
-                    for chunk in resp.iter_content(chunk_size=65536):
-                        if chunk:
-                            f.write(chunk)
-                os.replace(tmp_dest, dest)
-                return dest
-            except Exception:
-                if os.path.exists(tmp_dest):
-                    try:
-                        os.remove(tmp_dest)
-                    except OSError:
-                        pass
-                raise
+            def _download_one() -> str:
+                tmp_dest = f"{dest}.{uuid.uuid4().hex}.part"
+                try:
+                    logger.info("Downloading %s for KIC %s...", prod["filename"], kepid)
+                    resp = session.get(
+                        MAST_DOWNLOAD_URL,
+                        params={"uri": prod["dataURI"]},
+                        timeout=timeout,
+                        stream=True,
+                    )
+                    resp.raise_for_status()
+                    with open(tmp_dest, "wb") as f:
+                        for chunk in resp.iter_content(chunk_size=65536):
+                            if chunk:
+                                f.write(chunk)
+                    os.replace(tmp_dest, dest)
+                    return dest
+                except Exception:
+                    if os.path.exists(tmp_dest):
+                        try:
+                            os.remove(tmp_dest)
+                        except OSError:
+                            pass
+                    raise
 
-        saved_path = _run_with_retry(
-            _download_one,
-            stage="fits_download",
-            kepid=int(kepid),
-            target_name=f"{target_name}/{prod['filename']}",
-            retries=retries,
-        )
-        local_paths.append(saved_path)
+            q_dl_retries = [0]
+            saved_path = _run_with_retry(
+                _download_one,
+                stage="fits_download",
+                kepid=int(kepid),
+                target_name=f"{target_name}/{prod['filename']}",
+                retries=retries,
+                retry_counter=q_dl_retries,
+            )
+            dl_retries_total += q_dl_retries[0]
+            quarters_downloaded += 1
+            if os.path.exists(saved_path):
+                downloaded_bytes += os.path.getsize(saved_path)
+            local_paths.append(saved_path)
+
+    if perf_stats is not None:
+        perf_stats["fits_download_ms"] = round((time.perf_counter() - t_dl_all0) * 1000.0, 2)
+        perf_stats["fits_download_retries"] = dl_retries_total
+        perf_stats["downloaded_bytes"] = downloaded_bytes
+        perf_stats["quarters_cached"] = quarters_cached
+        perf_stats["quarters_downloaded"] = quarters_downloaded
+        perf_stats["n_fits_files"] = len(local_paths)
 
     return local_paths

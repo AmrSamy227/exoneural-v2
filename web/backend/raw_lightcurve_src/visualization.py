@@ -83,7 +83,7 @@ def plot_target_diagnostics(
     ax.set_xlabel("Orbital Phase [-0.5, 0.5]")
     ax.set_ylabel("Detrended Flux")
 
-    fig.savefig(out_path, dpi=160)
+    fig.savefig(out_path, dpi=120)
     plt.close(fig)
 
 
@@ -111,5 +111,5 @@ def plot_period_comparison(results: List[Dict], out_path: str) -> None:
     ax.set_ylabel("Detected BLS Period [days]")
     ax.legend(fontsize=8)
     ax.grid(alpha=0.25)
-    fig.savefig(out_path, dpi=160)
+    fig.savefig(out_path, dpi=120)
     plt.close(fig)

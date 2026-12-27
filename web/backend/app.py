@@ -7,6 +7,11 @@ Team: ExoNeural
 Flask API for exoplanet detection predictions using LightGBM model
 """
 
+import os
+# Prevent NumPy/SciPy/LightGBM OpenBLAS/OMP thread oversubscription on constrained CPUs (e.g. Render 0.1 CPU)
+for _env_key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_env_key, "1")
+
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from flask_limiter import Limiter
@@ -18,7 +23,6 @@ import numpy as np
 import pandas as pd
 import joblib
 import logging
-import os
 import time
 import uuid
 from datetime import timedelta

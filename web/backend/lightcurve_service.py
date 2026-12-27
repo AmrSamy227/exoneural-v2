@@ -48,6 +48,32 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _get_peak_rss_mb() -> Optional[float]:
+    try:
+        import resource
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        # Linux reports KB; macOS reports bytes
+        return round(rss / (1024.0 * 1024.0) if sys.platform == "darwin" else rss / 1024.0, 2)
+    except Exception:
+        try:
+            import psutil
+            return round(psutil.Process(os.getpid()).memory_info().rss / (1024.0 * 1024.0), 2)
+        except Exception:
+            return None
+
+
+def _log_perf(job_id: str, kepid: Optional[int], stage: str, duration_ms: float, **fields) -> None:
+    extras = " ".join(f"{k}={v}" for k, v in fields.items() if v is not None)
+    logger.info(
+        "[PERF] job_id=%s kepid=%s stage=%s duration_ms=%.2f%s",
+        job_id,
+        kepid,
+        stage,
+        duration_ms,
+        f" {extras}" if extras else "",
+    )
+
+
 def _downsample_xy(x: np.ndarray, y: np.ndarray, max_points: int = 500):
     if len(x) <= max_points:
         return x, y
@@ -138,6 +164,8 @@ class LightCurveJobManager:
 
         workers = max_workers if max_workers is not None else int(os.getenv("LC_MAX_WORKERS", "2"))
         self._lock = threading.Lock()
+        self._active_jobs = 0
+        self._last_perf: Dict[str, Dict] = {}
         self._executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="lc-worker")
         self.archive_service = ExoplanetArchiveService()
         self._init_db()
@@ -328,7 +356,12 @@ class LightCurveJobManager:
 
     def _run_kic_pipeline(self, job_id: str, kepid: int) -> None:
         t0 = time.perf_counter()
+        cpu0 = time.process_time()
         kic_str = format_kic_target(kepid)
+        mast_perf: Dict = {}
+        with self._lock:
+            self._active_jobs += 1
+            concurrent_jobs = self._active_jobs
         try:
             self._update_job(job_id, status="RUNNING", stage="Acquiring Kepler FITS light curves")
             kic_raw_dir = os.path.join(self.raw_data_dir, kic_str)
@@ -336,16 +369,73 @@ class LightCurveJobManager:
             if cached_llc:
                 fits_paths = cached_llc[:2]
                 data_source = "Cached NASA MAST Kepler FITS"
+                mast_perf = {
+                    "cache_hit": True,
+                    "mast_query_ms": 0.0,
+                    "product_list_ms": 0.0,
+                    "fits_download_ms": 0.0,
+                    "downloaded_bytes": 0,
+                    "n_fits_files": len(fits_paths),
+                }
+                _log_perf(job_id, kepid, "mast_acquisition", 0.0, status="ok", cache_hit=True, n_fits=len(fits_paths))
             else:
                 cache_path = os.path.join(self.metadata_dir, "mast_cache.json")
-                fits_paths = download_kepler_fits(kepid, raw_dir=self.raw_data_dir, cache_path=cache_path, max_quarters=2)
+                fits_paths = download_kepler_fits(
+                    kepid,
+                    raw_dir=self.raw_data_dir,
+                    cache_path=cache_path,
+                    max_quarters=2,
+                    perf_stats=mast_perf,
+                )
+                mast_perf["cache_hit"] = False
                 data_source = "NASA MAST Kepler Archive (Downloaded)"
+                _log_perf(
+                    job_id,
+                    kepid,
+                    "mast_observation_query",
+                    mast_perf.get("mast_query_ms", 0.0),
+                    status="ok",
+                    cache_hit=mast_perf.get("metadata_cache_hit", False),
+                    retries=mast_perf.get("mast_query_retries", 0),
+                    n_observations=mast_perf.get("n_observations"),
+                )
+                _log_perf(
+                    job_id,
+                    kepid,
+                    "mast_product_list",
+                    mast_perf.get("product_list_ms", 0.0),
+                    status="ok",
+                    retries=mast_perf.get("product_list_retries", 0),
+                )
+                _log_perf(
+                    job_id,
+                    kepid,
+                    "fits_download",
+                    mast_perf.get("fits_download_ms", 0.0),
+                    status="ok",
+                    bytes=mast_perf.get("downloaded_bytes", 0),
+                    retries=mast_perf.get("fits_download_retries", 0),
+                    quarters_cached=mast_perf.get("quarters_cached", 0),
+                    quarters_downloaded=mast_perf.get("quarters_downloaded", 0),
+                )
 
             tpf_paths = sorted(glob.glob(os.path.join(kic_raw_dir, "tpf", "*_lpd-targ.fits*")))
-            self._run_fits_pipeline(job_id, fits_paths, tpf_paths[0] if tpf_paths else None, f"KIC {kepid}", kepid, data_source, t0)
+            self._run_fits_pipeline(
+                job_id,
+                fits_paths,
+                tpf_paths[0] if tpf_paths else None,
+                f"KIC {kepid}",
+                kepid,
+                data_source,
+                t0,
+                cpu0=cpu0,
+                mast_perf=mast_perf,
+                concurrent_jobs=concurrent_jobs,
+            )
         except Exception as exc:
             stage = getattr(exc, "stage", "acquire_mast_data")
             http_status = getattr(exc, "http_status", None)
+            _log_perf(job_id, kepid, stage, (time.perf_counter() - t0) * 1000.0, status="failed", http_status=http_status)
             logger.exception(
                 "Job %s (KIC %d, target=%s) failed at stage=%s http_status=%s: %s",
                 job_id,
@@ -356,6 +446,9 @@ class LightCurveJobManager:
                 exc,
             )
             self._update_job(job_id, status="FAILED", stage="Failed", error=str(exc))
+        finally:
+            with self._lock:
+                self._active_jobs = max(0, self._active_jobs - 1)
 
     def _run_fits_pipeline(
         self,
@@ -366,26 +459,41 @@ class LightCurveJobManager:
         kepid: Optional[int],
         data_source: str = "Uploaded Kepler FITS",
         t0: Optional[float] = None,
+        cpu0: Optional[float] = None,
+        mast_perf: Optional[Dict] = None,
+        concurrent_jobs: int = 1,
     ) -> None:
         t0 = t0 or time.perf_counter()
+        cpu0 = cpu0 if cpu0 is not None else time.process_time()
+        stage_timings: Dict[str, float] = {}
         try:
             self._update_job(job_id, status="RUNNING", stage="Loading FITS & preprocessing flux")
+            t_s = time.perf_counter()
             raw_df, fits_metas = load_kepler_fits_list(fits_paths)
             raw_kepid = fits_metas[0].get("kepid") if fits_metas else -1
             inferred_kepid = kepid if (kepid and kepid > 0) else (int(raw_kepid) if raw_kepid and int(raw_kepid) > 0 else None)
 
-            kepmag = None
-            with fits.open(fits_paths[0], memmap=False) as h:
-                if h[0].header.get("KEPMAG") is not None:
-                    kepmag = float(h[0].header["KEPMAG"])
+            kepmag = fits_metas[0].get("kepmag") if fits_metas else None
+            stage_timings["fits_loading_ms"] = round((time.perf_counter() - t_s) * 1000.0, 2)
+            _log_perf(job_id, inferred_kepid, "fits_loading", stage_timings["fits_loading_ms"], status="ok", n_fits=len(fits_paths), n_cadences=len(raw_df))
 
+            t_s = time.perf_counter()
             clean_df, prep_stats = preprocess_light_curve(raw_df, flux_col="pdcsap_flux")
+            stage_timings["preprocessing_ms"] = round((time.perf_counter() - t_s) * 1000.0, 2)
+            _log_perf(job_id, inferred_kepid, "preprocessing", stage_timings["preprocessing_ms"], status="ok", clean_cadences=len(clean_df))
 
             self._update_job(job_id, stage="Running Box Least Squares (BLS) transit search")
+            t_s = time.perf_counter()
             t_arr = clean_df["time"].values
             f_arr = clean_df["detrended_flux"].values
             bls_res = run_bls_search(t_arr, f_arr)
+            stage_timings["bls_ms"] = round((time.perf_counter() - t_s) * 1000.0, 2)
+            _log_perf(job_id, inferred_kepid, "bls", stage_timings["bls_ms"], status="ok")
+
+            t_s = time.perf_counter()
             features = extract_transit_features(t_arr, f_arr, bls_res)
+            stage_timings["feature_extraction_ms"] = round((time.perf_counter() - t_s) * 1000.0, 2)
+            _log_perf(job_id, inferred_kepid, "feature_extraction", stage_timings["feature_extraction_ms"], status="ok")
 
             period = features["detected_period_days"]
             t0_bkjd = features["detected_epoch_bkjd"]
@@ -395,10 +503,11 @@ class LightCurveJobManager:
             bls_snr = features["bls_snr"]
 
             self._update_job(job_id, stage="Running Phase 5.2 transit vetting diagnostics")
+            t_vet0 = time.perf_counter()
             odd_even = analyze_odd_even_event_level(t_arr, f_arr, period, t0_bkjd, dur_h)
             secondary = search_secondary_eclipse(t_arr, f_arr, period, t0_bkjd, dur_h, primary_depth_ppm)
             shape = analyze_transit_shape(t_arr, f_arr, period, t0_bkjd, dur_h)
-            centroid_1d = analyze_pixel_centroids(fits_paths, period, t0_bkjd, dur_h)
+            centroid_1d = analyze_pixel_centroids(fits_paths, period, t0_bkjd, dur_h, preloaded_df=raw_df)
             consistency = analyze_signal_consistency(t_arr, f_arr, period, t0_bkjd, dur_h, sde, bls_snr)
 
             tpf_2d = (
@@ -420,8 +529,11 @@ class LightCurveJobManager:
                 tpf_2d=tpf_2d,
                 consistency=consistency,
             )
+            stage_timings["vetting_ms"] = round((time.perf_counter() - t_vet0) * 1000.0, 2)
+            _log_perf(job_id, inferred_kepid, "vetting", stage_timings["vetting_ms"], status="ok", tpf_available=bool(tpf_2d.get("available")))
 
             self._update_job(job_id, stage="Generating diagnostic plots")
+            t_s = time.perf_counter()
             job_plot_dir = os.path.join(self.jobs_output_dir, job_id)
             os.makedirs(job_plot_dir, exist_ok=True)
             bls_plot = os.path.join(job_plot_dir, "bls_diagnostics.png")
@@ -440,6 +552,8 @@ class LightCurveJobManager:
                 tpf_plot = os.path.join(job_plot_dir, "tpf_difference.png")
                 _plot_tpf_diff_v2(label, inferred_kepid, tpf_path, period, t0_bkjd, dur_h, tpf_2d, tpf_plot)
                 plots["tpf_difference"] = f"/api/lightcurve/plots/{job_id}/tpf_difference.png"
+            stage_timings["plot_generation_ms"] = round((time.perf_counter() - t_s) * 1000.0, 2)
+            _log_perf(job_id, inferred_kepid, "plot_generation", stage_timings["plot_generation_ms"], status="ok", n_plots=len(plots))
 
             # Downsampled interactive series for frontend charts
             raw_valid = np.isfinite(raw_df["time"].values) & np.isfinite(raw_df["pdcsap_flux"].values)
@@ -459,6 +573,7 @@ class LightCurveJobManager:
 
             # Retrieve NASA Exoplanet Archive records & match detected signal(s)
             self._update_job(job_id, stage="Comparing detected signals against NASA Planet Database")
+            t_arch0 = time.perf_counter()
             detected_signals = [{"signal_id": "BLS-1", **features}]
             archive_data = None
             signal_matches = []
@@ -502,6 +617,17 @@ class LightCurveJobManager:
                     "warnings": ["No valid Kepler KIC identifier was found in the uploaded FITS header; NASA Archive comparison was skipped."],
                 }
 
+            stage_timings["archive_matching_ms"] = round((time.perf_counter() - t_arch0) * 1000.0, 2)
+            _log_perf(
+                job_id,
+                inferred_kepid,
+                "archive_matching",
+                stage_timings["archive_matching_ms"],
+                status="ok",
+                archive_cached=archive_data.get("cached", False) if archive_data else False,
+            )
+
+            t_persist0 = time.perf_counter()
             result_payload = {
                 "target_label": label,
                 "kepid": inferred_kepid,
@@ -550,13 +676,53 @@ class LightCurveJobManager:
                 "runtime_s": round(time.perf_counter() - t0, 2),
             }
 
+            result_json_str = json.dumps(result_payload)
             self._update_job(
                 job_id,
                 status="COMPLETED",
                 stage="Completed",
                 completed_at=_utc_now(),
-                result_json=json.dumps(result_payload),
+                result_json=result_json_str,
             )
+            stage_timings["result_persistence_ms"] = round((time.perf_counter() - t_persist0) * 1000.0, 2)
+            _log_perf(job_id, inferred_kepid, "result_persistence", stage_timings["result_persistence_ms"], status="ok", payload_bytes=len(result_json_str))
+
+            total_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            cpu_ms = round((time.process_time() - cpu0) * 1000.0, 2)
+            peak_rss_mb = _get_peak_rss_mb()
+            ext_wait_ms = round(
+                (mast_perf or {}).get("mast_query_ms", 0.0)
+                + (mast_perf or {}).get("product_list_ms", 0.0)
+                + (mast_perf or {}).get("fits_download_ms", 0.0)
+                + stage_timings.get("archive_matching_ms", 0.0),
+                2,
+            )
+            _log_perf(
+                job_id,
+                inferred_kepid,
+                "total",
+                total_ms,
+                status="ok",
+                cpu_ms=cpu_ms,
+                external_wait_ms=ext_wait_ms,
+                peak_rss_mb=peak_rss_mb,
+                concurrent_jobs=concurrent_jobs,
+            )
+            with self._lock:
+                self._last_perf[job_id] = {
+                    "job_id": job_id,
+                    "kepid": inferred_kepid,
+                    "mast": dict(mast_perf or {}),
+                    "stages": dict(stage_timings),
+                    "total_ms": total_ms,
+                    "cpu_ms": cpu_ms,
+                    "external_wait_ms": ext_wait_ms,
+                    "peak_rss_mb": peak_rss_mb,
+                    "concurrent_jobs": concurrent_jobs,
+                }
+                if len(self._last_perf) > 50:
+                    oldest = next(iter(self._last_perf))
+                    del self._last_perf[oldest]
             logger.info("Job %s completed in %.2fs (%s -> %s)", job_id, result_payload["runtime_s"], label, vetting["assessment"])
         except Exception as exc:
             logger.exception("Job %s pipeline error [label=%s kepid=%s]: %s", job_id, label, kepid, exc)

@@ -1,6 +1,6 @@
 """Flux-weighted centroid shift diagnostics from Kepler FITS MOM_CENTR1/MOM_CENTR2."""
 
-from typing import Dict, List
+from typing import Dict, List, Optional
 from astropy.io import fits
 import numpy as np
 import pandas as pd
@@ -13,36 +13,47 @@ def analyze_pixel_centroids(
     t0: float,
     duration_hours: float,
     gap_threshold_days: float = 0.5,
+    preloaded_df: Optional[pd.DataFrame] = None,
 ) -> Dict:
     """
     Extract MOM_CENTR1 & MOM_CENTR2 (flux-weighted pixel centroids) from Kepler _llc.fits
     and test whether the centroid shifts during transit (indicative of a background blend).
     Note: Full 2D difference-image centroiding requires Target Pixel Files (_lpd-targ.fits).
     """
-    frames = []
-    for path in fits_paths:
-        with fits.open(path, memmap=False) as hdul:
-            data = hdul[1].data
-            cols = set(data.columns.names)
-            if not {"TIME", "SAP_QUALITY", "MOM_CENTR1", "MOM_CENTR2"}.issubset(cols):
-                return {
-                    "available": False,
-                    "reason": "MOM_CENTR1/MOM_CENTR2 columns absent in FITS file(s)",
-                    "centroid_shift_px": None,
-                    "centroid_shift_sigma": None,
-                }
-            frames.append(
-                pd.DataFrame(
-                    {
-                        "time": np.asarray(data["TIME"], dtype=np.float64),
-                        "quality": np.asarray(data["SAP_QUALITY"], dtype=np.int64),
-                        "cx": np.asarray(data["MOM_CENTR1"], dtype=np.float64),
-                        "cy": np.asarray(data["MOM_CENTR2"], dtype=np.float64),
+    if preloaded_df is not None and {"time", "quality", "cx", "cy"}.issubset(preloaded_df.columns):
+        if preloaded_df["cx"].notna().any() and preloaded_df["cy"].notna().any():
+            df = preloaded_df[["time", "quality", "cx", "cy"]].copy()
+        else:
+            return {
+                "available": False,
+                "reason": "MOM_CENTR1/MOM_CENTR2 columns absent in FITS file(s)",
+                "centroid_shift_px": None,
+                "centroid_shift_sigma": None,
+            }
+    else:
+        frames = []
+        for path in fits_paths:
+            with fits.open(path, memmap=False) as hdul:
+                data = hdul[1].data
+                cols = set(data.columns.names)
+                if not {"TIME", "SAP_QUALITY", "MOM_CENTR1", "MOM_CENTR2"}.issubset(cols):
+                    return {
+                        "available": False,
+                        "reason": "MOM_CENTR1/MOM_CENTR2 columns absent in FITS file(s)",
+                        "centroid_shift_px": None,
+                        "centroid_shift_sigma": None,
                     }
+                frames.append(
+                    pd.DataFrame(
+                        {
+                            "time": np.asarray(data["TIME"], dtype=np.float64),
+                            "quality": np.asarray(data["SAP_QUALITY"], dtype=np.int64),
+                            "cx": np.asarray(data["MOM_CENTR1"], dtype=np.float64),
+                            "cy": np.asarray(data["MOM_CENTR2"], dtype=np.float64),
+                        }
+                    )
                 )
-            )
-
-    df = pd.concat(frames, ignore_index=True)
+        df = pd.concat(frames, ignore_index=True)
     valid = (df["quality"] == 0) & np.isfinite(df["time"]) & np.isfinite(df["cx"]) & np.isfinite(df["cy"])
     df = df.loc[valid].sort_values("time").reset_index(drop=True)
     if len(df) < 50:

@@ -235,3 +235,12 @@ class TestAuditRegressions:
         with ThreadPoolExecutor(max_workers=4) as ex:
             outcomes = list(ex.map(call_once, range(6)))
         assert all(code == 200 and pred == 'Confirmed Exoplanet' for code, pred in outcomes)
+
+    def test_predict_handles_imputer_without_fill_dtype(self, client, sample_prediction_data, monkeypatch):
+        if predictor.imputer is not None and hasattr(predictor.imputer, '_fill_dtype'):
+            monkeypatch.delattr(predictor.imputer, '_fill_dtype')
+        resp = client.post('/predict', data=json.dumps(sample_prediction_data), content_type='application/json')
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert data['status'] == 'success'
+        assert data['prediction'] == 'Confirmed Exoplanet'

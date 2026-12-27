@@ -160,6 +160,13 @@ class ExoplanetPredictor:
 
                 if os.path.exists(imputer_path):
                     self.imputer = joblib.load(imputer_path)
+                    # Backfill _fill_dtype / _fit_dtype for cross-version scikit-learn pickle compatibility (e.g. 1.7.x -> 1.8.x)
+                    if not hasattr(self.imputer, "_fill_dtype"):
+                        self.imputer._fill_dtype = getattr(
+                            self.imputer, "_fit_dtype", np.dtype("float64")
+                        )
+                    if not hasattr(self.imputer, "_fit_dtype"):
+                        self.imputer._fit_dtype = self.imputer._fill_dtype
                     logger.info(f"✅ Imputer loaded successfully from {imputer_path}")
 
                 self.model_loaded = True
@@ -212,6 +219,8 @@ class ExoplanetPredictor:
         df = df[self.feature_columns]
 
         if self.imputer is not None:
+            if not hasattr(self.imputer, "_fill_dtype"):
+                self.imputer._fill_dtype = getattr(self.imputer, "_fit_dtype", np.dtype("float64"))
             df = pd.DataFrame(
                 self.imputer.transform(df),
                 columns=self.feature_columns,

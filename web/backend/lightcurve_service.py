@@ -11,7 +11,6 @@ import json
 import logging
 import os
 import sqlite3
-import sys
 import threading
 import time
 import uuid
@@ -26,25 +25,21 @@ from astropy.io import fits
 logger = logging.getLogger(__name__)
 
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT_DIR = os.path.abspath(os.path.join(BACKEND_DIR, "..", ".."))
-RAW_LC_DIR = os.path.join(ROOT_DIR, "experiments", "raw_lightcurve")
-if RAW_LC_DIR not in sys.path:
-    sys.path.insert(0, RAW_LC_DIR)
 
-from src.mast_download import download_kepler_fits, format_kic_target
-from src.fits_loader import load_kepler_fits_list
-from src.preprocessing import preprocess_light_curve
-from src.transit_search import run_bls_search
-from src.feature_extraction import extract_transit_features
-from src.visualization import plot_target_diagnostics
-from src.vetting.odd_even_v2 import analyze_odd_even_event_level
-from src.vetting.secondary_eclipse import search_secondary_eclipse
-from src.vetting.transit_shape import analyze_transit_shape
-from src.vetting.pixel_centroid import analyze_pixel_centroids
-from src.vetting.signal_consistency import analyze_signal_consistency
-from src.vetting.tpf_analysis_v2 import analyze_tpf_with_bootstrap
-from src.vetting.taxonomy_vetting import run_taxonomy_vetting
-from src.vetting.visualization import plot_vetting_diagnostics
+from raw_lightcurve_src.mast_download import download_kepler_fits, format_kic_target
+from raw_lightcurve_src.fits_loader import load_kepler_fits_list
+from raw_lightcurve_src.preprocessing import preprocess_light_curve
+from raw_lightcurve_src.transit_search import run_bls_search
+from raw_lightcurve_src.feature_extraction import extract_transit_features
+from raw_lightcurve_src.visualization import plot_target_diagnostics
+from raw_lightcurve_src.vetting.odd_even_v2 import analyze_odd_even_event_level
+from raw_lightcurve_src.vetting.secondary_eclipse import search_secondary_eclipse
+from raw_lightcurve_src.vetting.transit_shape import analyze_transit_shape
+from raw_lightcurve_src.vetting.pixel_centroid import analyze_pixel_centroids
+from raw_lightcurve_src.vetting.signal_consistency import analyze_signal_consistency
+from raw_lightcurve_src.vetting.tpf_analysis_v2 import analyze_tpf_with_bootstrap
+from raw_lightcurve_src.vetting.taxonomy_vetting import run_taxonomy_vetting
+from raw_lightcurve_src.vetting.visualization import plot_vetting_diagnostics
 from services.exoplanet_archive import ExoplanetArchiveService
 from services.signal_matching import match_signals_batch
 
@@ -115,17 +110,22 @@ class LightCurveJobManager:
         max_workers: Optional[int] = None,
     ):
         storage_dir = os.getenv("STORAGE_DIR") or os.getenv("EXONEURAL_STORAGE_DIR")
+        _legacy_raw_dir = os.path.abspath(os.path.join(BACKEND_DIR, "..", "..", "experiments", "raw_lightcurve", "data", "raw"))
+        _legacy_meta_dir = os.path.abspath(os.path.join(BACKEND_DIR, "..", "..", "experiments", "raw_lightcurve", "data", "metadata"))
+        default_raw_dir = _legacy_raw_dir if os.path.isdir(_legacy_raw_dir) else os.path.join(BACKEND_DIR, "raw_data")
+        default_meta_dir = _legacy_meta_dir if os.path.isdir(_legacy_meta_dir) else os.path.join(BACKEND_DIR, "metadata")
+
         self.db_path = db_path or os.getenv(
             "JOBS_DB_PATH",
             os.path.join(storage_dir, "exoneural_jobs.db") if storage_dir else os.path.join(BACKEND_DIR, "exoneural_jobs.db"),
         )
         self.raw_data_dir = raw_data_dir or os.getenv(
             "RAW_LC_DATA_DIR",
-            os.path.join(storage_dir, "raw") if storage_dir else os.path.join(RAW_LC_DIR, "data", "raw"),
+            os.path.join(storage_dir, "raw") if storage_dir else default_raw_dir,
         )
         self.metadata_dir = os.getenv(
             "RAW_LC_METADATA_DIR",
-            os.path.join(storage_dir, "metadata") if storage_dir else os.path.join(RAW_LC_DIR, "data", "metadata"),
+            os.path.join(storage_dir, "metadata") if storage_dir else default_meta_dir,
         )
         self.jobs_output_dir = jobs_output_dir or os.getenv(
             "JOB_OUTPUTS_DIR",

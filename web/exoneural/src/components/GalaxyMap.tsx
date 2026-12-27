@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ExternalLink,
   Filter,
   Globe,
@@ -83,10 +85,13 @@ export const GalaxyMap: React.FC<GalaxyMapProps> = ({
     typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
   const [selectedObj, setSelectedObj] = useState<Selected3DObject | null>(null);
+  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [mediaMap, setMediaMap] = useState<Record<string, PlanetMedia>>({});
   const fetchedMediaRef = useRef<Set<string>>(new Set());
   const detailPanelRef = useRef<HTMLDivElement | null>(null);
+  const detailScrollRef = useRef<HTMLDivElement | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   // Group analysis jobs by unique stellar target so each star appears once in 3D space
   const targetGroups = useMemo<StellarTargetGroup[]>(() => {
@@ -221,6 +226,11 @@ export const GalaxyMap: React.FC<GalaxyMapProps> = ({
       cancelled = true;
     };
   }, [apiBaseUrl, targetGroups]);
+
+  // Reset mobile sheet to compact peek whenever a new star/planet is selected
+  useEffect(() => {
+    setMobileSheetExpanded(false);
+  }, [selectedObj?.targetKey, selectedObj?.kind, selectedObj?.planetName]);
 
   // Animate floating detail panel on selection change
   useEffect(() => {
@@ -530,45 +540,120 @@ export const GalaxyMap: React.FC<GalaxyMapProps> = ({
         )}
       </div>
 
-      {/* Floating Selected Star / Planet Information Panel */}
+      {/* Floating Selected Star / Planet Information Panel (compact swipeable bottom sheet on mobile) */}
       {selectedTarget && selectedObj && (
         <div
           ref={detailPanelRef}
-          className="absolute right-3 bottom-3 md:top-16 md:bottom-4 md:right-4 z-20 w-[calc(100%-1.5rem)] md:w-96 max-h-[58vh] md:max-h-full flex flex-col rounded-2xl bg-white/[0.03] backdrop-blur-xl border border-white/15 shadow-2xl overflow-hidden"
+          onTouchStart={(e) => {
+            touchStartYRef.current = e.touches[0]?.clientY ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const startY = touchStartYRef.current;
+            const endY = e.changedTouches[0]?.clientY ?? null;
+            touchStartYRef.current = null;
+            if (startY === null || endY === null) return;
+            const deltaY = endY - startY;
+            if (deltaY < -35) {
+              setMobileSheetExpanded(true);
+            } else if (deltaY > 35 && (detailScrollRef.current?.scrollTop ?? 0) <= 4) {
+              setMobileSheetExpanded(false);
+            }
+          }}
+          className={`absolute right-3 bottom-3 md:top-16 md:bottom-4 md:right-4 z-20 w-[calc(100%-1.5rem)] md:w-96 flex flex-col rounded-2xl bg-[#070d1c]/88 md:bg-white/[0.03] backdrop-blur-xl border border-white/15 shadow-2xl overflow-hidden transition-[max-height] duration-300 ${
+            mobileSheetExpanded ? 'max-h-[70dvh] md:max-h-full' : 'max-h-[112px] md:max-h-full'
+          }`}
         >
+          {/* Mobile Swipe Handle Pill */}
+          <button
+            type="button"
+            onClick={() => setMobileSheetExpanded((v) => !v)}
+            aria-label={mobileSheetExpanded ? 'Collapse details' : 'Expand details'}
+            className="md:hidden w-full pt-2 pb-1 flex flex-col items-center justify-center shrink-0 focus:outline-none"
+          >
+            <span className="w-10 h-1 rounded-full bg-white/30" />
+          </button>
+
           {/* Panel Header */}
-          <div className="p-4 border-b border-white/10 flex items-start justify-between gap-2">
-            <div>
+          <div
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                setMobileSheetExpanded((v) => !v);
+              }
+            }}
+            className="px-4 pb-3 pt-1 md:p-4 border-b border-white/10 flex items-start justify-between gap-2 cursor-pointer md:cursor-default shrink-0"
+          >
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-sky-400 font-medium">
-                <Star className="w-3.5 h-3.5" />
-                {selectedObj.kind === 'planet'
-                  ? isSelectedPlanetConfirmed
-                    ? 'Confirmed Exoplanet'
-                    : 'Detected Transit Signal'
-                  : 'Kepler Host Star System'}
+                <Star className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  {selectedObj.kind === 'planet'
+                    ? isSelectedPlanetConfirmed
+                      ? 'Confirmed Exoplanet'
+                      : 'Detected Transit Signal'
+                    : 'Kepler Host Star System'}
+                </span>
               </div>
-              <h2 className="text-base font-semibold text-white mt-0.5">
+              <h2 className="text-sm md:text-base font-semibold text-white mt-0.5 truncate">
                 {selectedObj.kind === 'planet'
                   ? selectedObj.planetName ||
                     `Signal around ${selectedTarget.kepid ? `KIC ${selectedTarget.kepid}` : selectedTarget.targetKey}`
                   : selectedTargetTitle}
               </h2>
-              <p className="text-xs text-slate-400">
-                Host: {selectedTarget.hostname || `KIC ${selectedTarget.kepid || selectedTarget.targetKey}`}
-                {selectedTarget.kepid ? ` (KIC ${selectedTarget.kepid})` : ''}
+              <p className="text-xs text-slate-400 truncate">
+                {mobileSheetExpanded || (typeof window !== 'undefined' && window.innerWidth >= 768) ? (
+                  <>
+                    Host: {selectedTarget.hostname || `KIC ${selectedTarget.kepid || selectedTarget.targetKey}`}
+                    {selectedTarget.kepid ? ` (KIC ${selectedTarget.kepid})` : ''}
+                  </>
+                ) : (
+                  <>
+                    {latest?.detected_period_days != null
+                      ? `P=${latest.detected_period_days.toFixed(3)} d`
+                      : `KIC ${selectedTarget.kepid || selectedTarget.targetKey}`}
+                    {latest?.measured_depth_ppm != null
+                      ? ` · ${Math.round(latest.measured_depth_ppm).toLocaleString()} ppm`
+                      : ''}
+                    {' · Swipe up for details'}
+                  </>
+                )}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setSelectedObj(null)}
-              aria-label="Close details"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 transition"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMobileSheetExpanded((v) => !v);
+                }}
+                aria-label={mobileSheetExpanded ? 'Minimize panel' : 'Expand panel'}
+                className="md:hidden p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-sky-300 transition"
+              >
+                {mobileSheetExpanded ? (
+                  <ChevronDown className="w-4 h-4" />
+                ) : (
+                  <ChevronUp className="w-4 h-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedObj(null);
+                }}
+                aria-label="Close details"
+                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div
+            ref={detailScrollRef}
+            className={`flex-1 overflow-y-auto p-4 space-y-4 ${
+              mobileSheetExpanded ? 'block' : 'hidden md:block'
+            }`}
+          >
             {/* Scientific Distinction Banner */}
             {selectedObj.kind === 'planet' && !isSelectedPlanetConfirmed && (
               <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">

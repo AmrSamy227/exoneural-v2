@@ -464,7 +464,7 @@ function App() {
       id: "logbook",
       label: "Logbook",
       icon: BookOpen,
-      disabled: discoveredPlanets.length === 0,
+      badge: discoveredPlanets.length > 0 ? discoveredPlanets.length : undefined,
     },
     { id: "team", label: "Team", icon: Users },
   ];
@@ -472,7 +472,7 @@ function App() {
   const showNav = currentPage !== "briefing" && currentPage !== "intro";
 
   return (
-    <div className="min-h-screen relative overflow-x-hidden bg-[var(--bg-deep)] text-[var(--text-primary)]">
+    <div className="min-h-screen relative overflow-x-clip bg-[var(--bg-deep)] text-[var(--text-primary)]">
       <audio ref={audioRef} src="/sounds/space-ambient.mp3" loop preload="none" />
 
       <SpaceBackground />
@@ -480,11 +480,7 @@ function App() {
       {showNav && (() => {
         const showHudDock = currentPage !== "home" || isScrolled;
         return (
-          <header
-            className={`${
-              currentPage === "home" ? "fixed top-0 inset-x-0" : "sticky top-0"
-            } z-30 pointer-events-none transition-all duration-300`}
-          >
+          <header className="fixed top-0 inset-x-0 z-30 pointer-events-none transition-all duration-300">
             <div className="max-w-4xl mx-auto px-2 sm:px-4 pointer-events-auto relative">
               {/* Chamfered Aerospace HUD Dock Backdrop (visible when scrolled or on inner pages) */}
               {showHudDock && (
@@ -649,7 +645,7 @@ function App() {
       })()}
 
       {/* Main Pages (no z-index on main so fixed mobile sheets/drawers layer cleanly above header) */}
-      <main className="relative min-h-screen">
+      <main className={`relative min-h-screen ${showNav && currentPage !== "home" ? "pt-[76px] md:pt-[60px]" : ""}`}>
         {currentPage === "intro" && (
           <IntroSequence onComplete={handleCompleteIntro} />
         )}

@@ -51,7 +51,7 @@ export default function IntroSequence({ onComplete }: IntroSequenceProps) {
   const [skipIntro, setSkipIntro] = useState(false);
 
   const backgroundAudioRef = useRef<HTMLAudioElement>(null);
-  const backgroundAudioPath = '/sounds/space-ambient.mp3';
+  const backgroundAudioPath = '/sounds/interstellar-theme.mp3';
 
   // Preload scene backgrounds to prevent flicker during transitions
   useEffect(() => {

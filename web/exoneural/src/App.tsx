@@ -23,14 +23,15 @@ import MissionBriefing from "./components/MissionBriefing";
 import CaptainMessage from "./components/CaptainMessage";
 import IntroSequence from "./components/IntroSequence";
 import LoadingSpinner from "./components/LoadingSpinner";
+import TeamPage from "./components/TeamPage";
+import PlanetAnalysis from "./components/PlanetAnalysis";
+import MissionLogbook from "./components/MissionLogbook";
 import type { AnalysisJobSummary } from "./types/analysis";
 import { API_BASE_URL, API_TIMEOUT } from "./config/api";
 
-// Lazy load heavy components
-const TeamPage = lazy(() => import("./components/TeamPage"));
-const GalaxyMap = lazy(() => import("./components/GalaxyMap"));
-const PlanetAnalysis = lazy(() => import("./components/PlanetAnalysis"));
-const MissionLogbook = lazy(() => import("./components/MissionLogbook"));
+// Lazy load heavy 3D GalaxyMap (Three.js) and prefetch in background when idle
+const loadGalaxyMap = () => import("./components/GalaxyMap");
+const GalaxyMap = lazy(loadGalaxyMap);
 
 interface PredictionResult {
   prediction: string;
@@ -134,6 +135,26 @@ function App() {
 
   useEffect(() => {
     fetchSavedJobs();
+
+    // Warm critical UI images & 3D GalaxyMap chunk in background after initial mount
+    const criticalImages = [
+      "/images/hero-bg.jpg",
+      "/images/space-body-bg.jpg",
+      "/images/logbook-bg.jpg",
+      "/images/planet-kepler-452b.jpg",
+      "/images/planet-kepler-22b.jpg",
+      "/images/planet-kepler-186f.jpg",
+    ];
+    criticalImages.forEach((src) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = src;
+    });
+
+    const idleTimer = window.setTimeout(() => {
+      loadGalaxyMap().catch(() => {});
+    }, 1200);
+    return () => window.clearTimeout(idleTimer);
   }, []);
 
   useEffect(() => {

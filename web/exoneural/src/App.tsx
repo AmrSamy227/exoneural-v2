@@ -452,7 +452,7 @@ function App() {
 
   return (
     <div className="min-h-screen relative overflow-x-hidden bg-[var(--bg-deep)] text-[var(--text-primary)]">
-      <audio ref={audioRef} src="/ambient-loop.mp3" loop preload="auto" />
+      <audio ref={audioRef} src="/sounds/space-ambient.mp3" loop preload="none" />
 
       <SpaceBackground />
 

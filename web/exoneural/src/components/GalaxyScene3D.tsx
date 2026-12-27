@@ -567,6 +567,10 @@ const GalaxyScene3D: React.FC<GalaxyScene3DProps> = ({
   } | null>(null);
 
   const webglOk = useMemo(() => hasWebGLSupport(), []);
+  const isMobile = useMemo(
+    () => typeof window !== 'undefined' && window.innerWidth < 768,
+    []
+  );
 
   // Preload star model only when WebGL is active
   useEffect(() => {
@@ -615,7 +619,8 @@ const GalaxyScene3D: React.FC<GalaxyScene3DProps> = ({
   return (
     <Canvas
       camera={{ position: [0, 12, 24], fov: 48, near: 0.1, far: 400 }}
-      dpr={[1, 2]}
+      dpr={isMobile ? [1, 1.25] : [1, 1.75]}
+      gl={{ powerPreference: 'high-performance', antialias: !isMobile }}
       className="w-full h-full"
     >
       {/* NASA TrES-2 b–inspired deep space environment & high-contrast lighting */}

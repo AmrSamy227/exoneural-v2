@@ -1,5 +1,6 @@
 import React from 'react';
 import { Users, Award, Compass } from 'lucide-react';
+import TiltedCard from './ui/TiltedCard';
 
 interface FooterProps {
   onNavigateTeam?: () => void;
@@ -7,7 +8,7 @@ interface FooterProps {
 
 const Footer: React.FC<FooterProps> = ({ onNavigateTeam }) => {
   return (
-    <footer className="relative z-10 mt-16 pt-12 pb-10 border-t border-[var(--border-hairline)]">
+    <footer className="relative z-10 mt-16 pt-12 pb-10 border-t border-white/10">
       <div className="text-center mb-8">
         <h3 className="font-display text-2xl sm:text-3xl font-semibold uppercase tracking-[0.06em] text-[var(--text-primary)]">
           Project Scope &amp; Team
@@ -15,7 +16,7 @@ const Footer: React.FC<FooterProps> = ({ onNavigateTeam }) => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-        <div className="surface-card p-5 flex flex-col justify-between">
+        <TiltedCard maxTilt={5} className="p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2.5 text-[var(--text-primary)] mb-2">
               <Users className="w-4 h-4 text-[var(--accent)]" strokeWidth={1.5} />
@@ -34,9 +35,9 @@ const Footer: React.FC<FooterProps> = ({ onNavigateTeam }) => {
               View team roster →
             </button>
           )}
-        </div>
+        </TiltedCard>
 
-        <div className="surface-card p-5">
+        <TiltedCard maxTilt={5} className="p-5">
           <div className="flex items-center gap-2.5 text-[var(--text-primary)] mb-2">
             <Award className="w-4 h-4 text-[var(--accent)]" strokeWidth={1.5} />
             <h4 className="text-sm font-medium">NASA Space Apps Challenge</h4>
@@ -44,9 +45,9 @@ const Footer: React.FC<FooterProps> = ({ onNavigateTeam }) => {
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
             Built for the 2025 Hackathon using NASA Exoplanet Archive Kepler Object of Interest (KOI) datasets.
           </p>
-        </div>
+        </TiltedCard>
 
-        <div className="surface-card p-5">
+        <TiltedCard maxTilt={5} className="p-5">
           <div className="flex items-center gap-2.5 text-[var(--text-primary)] mb-2">
             <Compass className="w-4 h-4 text-[var(--accent)]" strokeWidth={1.5} />
             <h4 className="text-sm font-medium">Mission Scope</h4>
@@ -54,10 +55,10 @@ const Footer: React.FC<FooterProps> = ({ onNavigateTeam }) => {
           <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
             Making transit light-curve screening and planetary parameter inspection accessible to students and researchers.
           </p>
-        </div>
+        </TiltedCard>
       </div>
 
-      <div className="pt-6 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+      <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
         <p>© 2025 ExoNeural Team · NASA Space Apps Challenge 2025</p>
         <p className="font-mono">Kepler / KOI Transit Analysis Console</p>
       </div>

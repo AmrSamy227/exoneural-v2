@@ -1,0 +1,10 @@
+{
+  "total_targets_attempted": 7,
+  "total_targets_succeeded": 7,
+  "total_targets_failed": 0,
+  "period_recovered_all": 7,
+  "period_recovery_rate_all": 1.0,
+  "period_recovered_confirmed_candidate": 5,
+  "period_recovery_rate_confirmed_candidate": 1.0,
+  "failures": []
+}

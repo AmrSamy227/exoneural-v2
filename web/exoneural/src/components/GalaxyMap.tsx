@@ -1,630 +1,739 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
 import {
-  Search,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
   Filter,
   Globe,
-  ZoomIn,
-  ZoomOut,
-  Crosshair,
-  TrendingUp,
-  Menu,
+  Orbit,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Star,
   X,
-  MousePointerClick,
 } from 'lucide-react';
-import type { Planet } from '../App';
+import {
+  VETTING_DISPLAY,
+  type AnalysisJobSummary,
+  type PlanetMedia,
+  type StellarTargetGroup,
+} from '../types/analysis';
+import GalaxyScene3D, { type Selected3DObject } from './GalaxyScene3D';
+import TiltedCard from './ui/TiltedCard';
 
-interface GalaxyMapProps {
-  planets: Planet[];
-  onSelectPlanet: (planet: Planet) => void;
+export interface GalaxyMapProps {
+  apiBaseUrl: string;
+  jobs: AnalysisJobSummary[];
+  loading?: boolean;
+  onRefreshJobs?: () => void;
+  onOpenAnalysisRun: (jobId: string) => void;
+  onNavigateHome?: () => void;
 }
 
-const GalaxyMap: React.FC<GalaxyMapProps> = ({ planets = [], onSelectPlanet }) => {
-  const [selectedPlanet, setSelectedPlanet] = useState<Planet | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterClassification, setFilterClassification] = useState('all');
-  const [hoveredPlanet, setHoveredPlanet] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(1);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+const ARCHIVE_BADGE_MAP: Record<string, { label: string; className: string }> = {
+  EXACT_OR_STRONG_MATCH: {
+    label: 'Archive Match',
+    className: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  },
+  POSSIBLE_HARMONIC_MATCH: {
+    label: 'Harmonic Match',
+    className: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+  },
+  POSSIBLE_MATCH: {
+    label: 'Possible Match',
+    className: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+  },
+  NO_KNOWN_MATCH: {
+    label: 'Unmatched Signal',
+    className: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  },
+  INSUFFICIENT_DATA: {
+    label: 'Insufficient Data',
+    className: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
+  },
+};
 
-  const [mapOffset, setMapOffset] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const dragStart = useRef({ x: 0, y: 0, offsetX: 0, offsetY: 0 });
-  const hasDragged = useRef(false);
-
-  const filteredPlanets = planets.filter((planet) => {
-    const matchesSearch = planet.name.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesFilter =
-      filterClassification === 'all' || planet.classification === filterClassification;
-    return matchesSearch && matchesFilter;
+function formatDate(iso?: string | null): string {
+  if (!iso) return 'Unknown date';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
+}
 
-  const stats = {
-    total: planets.length,
-    confirmed: planets.filter((p) => p.classification === 'confirmed').length,
-    candidate: planets.filter((p) => p.classification === 'candidate').length,
-    falsePositive: planets.filter((p) => p.classification === 'false-positive').length,
-    avgConfidence:
-      planets.length > 0
-        ? (
-            (planets.reduce((sum, p) => sum + p.detectionConfidence, 0) / planets.length) *
-            100
-          ).toFixed(1)
-        : '0.0',
-  };
-
-  const getClassificationColor = (classification: Planet['classification']) => {
-    switch (classification) {
-      case 'confirmed':
-        return {
-          main: '#10b981',
-          glow: 'rgba(16, 185, 129, 0.35)',
-          sphere: 'radial-gradient(circle at 32% 28%, #6ee7b7 0%, #0284c7 45%, #064e3b 90%)',
-        };
-      case 'candidate':
-        return {
-          main: '#f59e0b',
-          glow: 'rgba(245, 158, 11, 0.35)',
-          sphere: 'radial-gradient(circle at 32% 28%, #fde68a 0%, #d97706 50%, #451a03 90%)',
-        };
-      case 'false-positive':
-        return {
-          main: '#ef4444',
-          glow: 'rgba(239, 68, 68, 0.35)',
-          sphere: 'radial-gradient(circle at 32% 28%, #fca5a5 0%, #dc2626 50%, #450a0a 90%)',
-        };
-    }
-  };
-
-  const getClassificationLabel = (classification: Planet['classification']) => {
-    switch (classification) {
-      case 'confirmed':
-        return 'Confirmed Exoplanet';
-      case 'candidate':
-        return 'Candidate Exoplanet';
-      case 'false-positive':
-        return 'False Positive';
-    }
-  };
-
-  const handleDragStart = useCallback(
-    (clientX: number, clientY: number) => {
-      setIsDragging(true);
-      hasDragged.current = false;
-      dragStart.current = {
-        x: clientX,
-        y: clientY,
-        offsetX: mapOffset.x,
-        offsetY: mapOffset.y,
-      };
-    },
-    [mapOffset]
+export const GalaxyMap: React.FC<GalaxyMapProps> = ({
+  apiBaseUrl,
+  jobs,
+  loading = false,
+  onRefreshJobs,
+  onOpenAnalysisRun,
+  onNavigateHome,
+}) => {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [vettingFilter, setVettingFilter] = useState<string>('ALL');
+  const [archiveFilter, setArchiveFilter] = useState<string>('ALL');
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
   );
+  const [selectedObj, setSelectedObj] = useState<Selected3DObject | null>(null);
+  const [resetSignal, setResetSignal] = useState(0);
+  const [mediaMap, setMediaMap] = useState<Record<string, PlanetMedia>>({});
+  const fetchedMediaRef = useRef<Set<string>>(new Set());
+  const detailPanelRef = useRef<HTMLDivElement | null>(null);
 
-  const handleDragMove = useCallback(
-    (clientX: number, clientY: number) => {
-      if (!isDragging) return;
-      const dx = clientX - dragStart.current.x;
-      const dy = clientY - dragStart.current.y;
+  // Group analysis jobs by unique stellar target so each star appears once in 3D space
+  const targetGroups = useMemo<StellarTargetGroup[]>(() => {
+    const map = new Map<string, AnalysisJobSummary[]>();
+    for (const job of jobs) {
+      const key = job.kepid ? `kic:${job.kepid}` : job.target_key || job.job_id;
+      const list = map.get(key) || [];
+      list.push(job);
+      map.set(key, list);
+    }
 
-      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-        hasDragged.current = true;
+    const groups: StellarTargetGroup[] = [];
+    for (const [targetKey, runs] of map.entries()) {
+      const sorted = [...runs].sort((a, b) => {
+        const ta = new Date(a.created_at || 0).getTime();
+        const tb = new Date(b.created_at || 0).getTime();
+        return tb - ta;
+      });
+      const latest = sorted.find((r) => r.status === 'COMPLETED') || sorted[0];
+
+      const confirmedSet = new Set<string>();
+      let maxKoiCount = 0;
+      for (const r of sorted) {
+        if (Array.isArray(r.confirmed_planet_names)) {
+          for (const p of r.confirmed_planet_names) {
+            if (p) confirmedSet.add(p);
+          }
+        }
+        if ((r.koi_count || 0) > maxKoiCount) {
+          maxKoiCount = r.koi_count || 0;
+        }
       }
 
-      setMapOffset({
-        x: dragStart.current.offsetX + dx,
-        y: dragStart.current.offsetY + dy,
+      const kepid = sorted.find((r) => r.kepid != null)?.kepid ?? null;
+      const hostname = sorted.find((r) => r.hostname)?.hostname ?? null;
+
+      groups.push({
+        targetKey,
+        kepid,
+        hostname,
+        runs: sorted,
+        latestRun: latest,
+        confirmedPlanetNames: Array.from(confirmedSet),
+        koiCount: maxKoiCount,
       });
-    },
-    [isDragging]
+    }
+
+    return groups.sort((a, b) => {
+      const ta = new Date(a.latestRun.created_at || 0).getTime();
+      const tb = new Date(b.latestRun.created_at || 0).getTime();
+      return tb - ta;
+    });
+  }, [jobs]);
+
+  const filteredTargets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return targetGroups.filter((t) => {
+      if (statusFilter !== 'ALL' && t.latestRun.status !== statusFilter) return false;
+      if (vettingFilter !== 'ALL' && t.latestRun.assessment !== vettingFilter) {
+        return false;
+      }
+      if (archiveFilter !== 'ALL' && t.latestRun.match_outcome !== archiveFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = [
+        t.kepid ? String(t.kepid) : '',
+        t.kepid ? `kic ${t.kepid}` : '',
+        t.targetKey,
+        t.hostname || '',
+        ...t.confirmedPlanetNames,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [targetGroups, searchQuery, statusFilter, vettingFilter, archiveFilter]);
+
+  const stats = useMemo(() => {
+    let confirmedTargets = 0;
+    let planetaryLike = 0;
+    const totalRuns = jobs.length;
+    for (const t of targetGroups) {
+      if (t.confirmedPlanetNames.length > 0) confirmedTargets += 1;
+      if (t.latestRun.assessment === 'PLANETARY_TRANSIT_LIKE') {
+        planetaryLike += 1;
+      }
+    }
+    return {
+      totalTargets: targetGroups.length,
+      confirmedTargets,
+      planetaryLike,
+      totalRuns,
+    };
+  }, [targetGroups, jobs.length]);
+
+  const selectedTarget = useMemo(() => {
+    if (!selectedObj) return null;
+    return targetGroups.find((t) => t.targetKey === selectedObj.targetKey) || null;
+  }, [targetGroups, selectedObj]);
+
+  // Fetch NASA catalog media lazily for confirmed planets in visible targets
+  useEffect(() => {
+    const namesToFetch: string[] = [];
+    for (const t of targetGroups) {
+      for (const name of t.confirmedPlanetNames) {
+        if (!fetchedMediaRef.current.has(name)) {
+          fetchedMediaRef.current.add(name);
+          namesToFetch.push(name);
+        }
+      }
+    }
+    if (namesToFetch.length === 0) return;
+
+    let cancelled = false;
+    namesToFetch.slice(0, 12).forEach(async (planetName) => {
+      try {
+        const res = await fetch(
+          `${apiBaseUrl}/api/catalog/media/${encodeURIComponent(planetName)}`
+        );
+        if (!res.ok) return;
+        const data: PlanetMedia = await res.json();
+        if (!cancelled && data) {
+          setMediaMap((prev) => ({ ...prev, [planetName]: data }));
+        }
+      } catch {
+        // Non-critical visual enhancement; ignore transient fetch errors
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBaseUrl, targetGroups]);
+
+  // Animate floating detail panel on selection change
+  useEffect(() => {
+    const el = detailPanelRef.current;
+    if (!el || !selectedTarget) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { opacity: 0, y: 12 },
+        { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' }
+      );
+    }, el);
+    return () => ctx.revert();
+  }, [selectedObj?.targetKey, selectedObj?.kind, selectedObj?.planetName, selectedTarget]);
+
+  const handleReturnToOverview = () => {
+    setSelectedObj(null);
+    setResetSignal((n) => n + 1);
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (filteredTargets.length > 0) {
+      setSelectedObj({ kind: 'star', targetKey: filteredTargets[0].targetKey });
+    }
+  };
+
+  const latest = selectedTarget?.latestRun;
+  const vettingInfo = latest?.assessment
+    ? VETTING_DISPLAY[latest.assessment] || {
+        label: latest.assessment,
+        technical: latest.assessment,
+        color: '#94a3b8',
+        bg: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
+        summary: 'Raw light-curve vetting classification.',
+      }
+    : null;
+  const archiveBadge = latest?.match_outcome
+    ? ARCHIVE_BADGE_MAP[latest.match_outcome] || {
+        label: latest.match_outcome,
+        className: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
+      }
+    : null;
+
+  const activePlanetName =
+    selectedObj?.kind === 'planet'
+      ? selectedObj.planetName || selectedTarget?.confirmedPlanetNames[0]
+      : selectedTarget?.confirmedPlanetNames[0];
+  const activeMedia = activePlanetName ? mediaMap[activePlanetName] : undefined;
+  const isSelectedPlanetConfirmed = Boolean(
+    selectedObj?.kind === 'planet' &&
+      selectedObj.planetName &&
+      selectedTarget?.confirmedPlanetNames.includes(selectedObj.planetName)
   );
 
-  const handleDragEnd = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
-  const handlePlanetClick = (planet: Planet) => {
-    if (!hasDragged.current) {
-      setSelectedPlanet(planet);
-    }
-  };
-
-  const handleViewDetails = () => {
-    if (selectedPlanet && onSelectPlanet) {
-      onSelectPlanet(selectedPlanet);
-    }
-  };
-
-  const handleResetView = () => {
-    setZoom(1);
-    setMapOffset({ x: 0, y: 0 });
-  };
-
-  if (planets.length === 0) {
-    return (
-      <div className="h-[calc(100vh-3.5rem)] flex items-center justify-center p-6">
-        <div className="text-center max-w-md surface-panel p-8">
-          <div className="w-12 h-12 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--accent)] mx-auto mb-4">
-            <Globe className="w-6 h-6" strokeWidth={1.5} />
-          </div>
-          <h2 className="text-xl font-medium text-[var(--text-primary)] mb-2">
-            No targets mapped yet
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)] mb-6">
-            Run a classification in Detection to populate the orbital map with discovered worlds.
-          </p>
-          <div className="bg-[var(--bg-deep)] rounded-lg p-4 border border-[var(--border-hairline)] text-left">
-            <div className="text-xs text-[var(--text-secondary)] space-y-2">
-              <p className="font-medium text-[var(--text-primary)]">Classification legend</p>
-              <div className="flex justify-between">
-                <span>Confirmed</span>
-                <span className="text-[var(--status-confirmed)] font-mono">Confirmed Exoplanet</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Candidate</span>
-                <span className="text-[var(--status-candidate)] font-mono">Candidate Exoplanet</span>
-              </div>
-              <div className="flex justify-between">
-                <span>False positive</span>
-                <span className="text-[var(--status-false-positive)] font-mono">Not an Exoplanet</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const selectedTargetTitle = selectedTarget
+    ? selectedTarget.hostname
+      ? `${selectedTarget.hostname}${selectedTarget.kepid ? ` (KIC ${selectedTarget.kepid})` : ''}`
+      : selectedTarget.kepid
+        ? `KIC ${selectedTarget.kepid}`
+        : selectedTarget.targetKey
+    : '';
 
   return (
-    <div className="h-[calc(100vh-3.5rem)] flex relative overflow-hidden">
-      {isSidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 z-40 md:hidden"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
+    <div className="relative w-full h-[calc(100vh-4rem)] min-h-[640px] overflow-hidden bg-[#02050d] text-slate-100 select-none">
+      {/* Full-Viewport 3D Astronomical Canvas */}
+      <div className="absolute inset-0 z-0">
+        {filteredTargets.length > 0 ? (
+          <GalaxyScene3D
+            targets={filteredTargets}
+            selected={selectedObj}
+            onSelect={setSelectedObj}
+            resetSignal={resetSignal}
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center bg-[radial-gradient(ellipse_at_center,_rgba(14,165,233,0.12)_0%,_#02050d_70%)]">
+            <Orbit className="w-12 h-12 text-sky-400/70 mb-3" />
+            <h2 className="text-lg font-semibold text-white">
+              {targetGroups.length === 0
+                ? 'No Stellar Systems Analyzed Yet'
+                : 'No Stellar Systems Match Current Filters'}
+            </h2>
+            <p className="text-sm text-slate-400 max-w-md mt-1">
+              {targetGroups.length === 0
+                ? 'Run a Raw Light Curve Analysis on a Kepler target (e.g., KIC 11446443) to populate the 3D Stellar Systems Explorer.'
+                : 'Adjust your search query or filters in the left panel to view stellar systems.'}
+            </p>
+            {targetGroups.length === 0 && onNavigateHome && (
+              <button
+                type="button"
+                onClick={onNavigateHome}
+                className="mt-4 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-medium text-sm transition"
+              >
+                Go to Raw Light Curve Analysis
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
-      {/* Left Telemetry & Target Sidebar */}
-      <aside
-        aria-label="Exoplanet map controls"
-        className={`fixed inset-y-0 left-0 z-50 w-80 bg-[#070B14]/95 backdrop-blur-xl border-r border-[var(--border-hairline)] flex flex-col transform transition-transform duration-300 ease-instrument md:relative md:translate-x-0 md:flex-shrink-0 ${
-          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+      {/* Top-Right HUD Controls */}
+      <div className="absolute top-4 right-4 z-20 flex flex-wrap items-center gap-2">
+        <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/10 text-[11px] text-slate-300">
+          <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+          Confirmed NASA planets only · Illustrative orbital distances
+        </span>
+        <button
+          type="button"
+          onClick={handleReturnToOverview}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/85 hover:bg-slate-900 backdrop-blur-md border border-sky-400/30 text-xs font-medium text-sky-200 transition shadow-lg"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Return to Overview
+        </button>
+      </div>
+
+      {/* Collapsible Left Navigation & Filter Sidebar */}
+      <div
+        className={`absolute top-3 left-3 bottom-3 sm:top-4 sm:left-4 sm:bottom-4 z-20 flex items-start transition-all duration-300 ${
+          sidebarOpen ? 'w-[calc(100vw-1.5rem)] sm:w-88 max-w-sm' : 'w-auto'
         }`}
       >
-        <div className="p-4 border-b border-[var(--border-hairline)] space-y-3">
-          <div className="flex justify-between items-center">
-            <h2 className="text-lg font-medium text-[var(--text-primary)]">Exoplanet Map</h2>
+        {sidebarOpen ? (
+          <aside className="w-full max-h-full flex flex-col rounded-2xl bg-white/[0.03] backdrop-blur-xl border border-white/15 shadow-2xl overflow-hidden">
+            {/* Sidebar Header */}
+            <div className="p-4 border-b border-white/10 flex items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-sky-400" />
+                  <h1 className="text-sm font-semibold tracking-wide text-white uppercase">
+                    Stellar Systems Explorer
+                  </h1>
+                </div>
+                <p className="text-xs text-slate-400 mt-1">
+                  Click any 3D star or planet to inspect its NASA catalog &amp; BLS vetting runs.
+                </p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {onRefreshJobs && (
+                  <button
+                    type="button"
+                    onClick={onRefreshJobs}
+                    disabled={loading}
+                    title="Refresh saved runs"
+                    className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 transition"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(false)}
+                  title="Collapse sidebar"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 transition"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Compact Stats Strip */}
+            <div className="grid grid-cols-4 gap-1.5 px-4 py-2.5 border-b border-white/10 bg-white/[0.02] text-center">
+              <div>
+                <div className="text-sm font-semibold text-white">{stats.totalTargets}</div>
+                <div className="text-[10px] text-slate-400">Stars</div>
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-emerald-300">{stats.confirmedTargets}</div>
+                <div className="text-[10px] text-slate-400">Confirmed</div>
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-sky-300">{stats.planetaryLike}</div>
+                <div className="text-[10px] text-slate-400">Transit-Like</div>
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-slate-200">{stats.totalRuns}</div>
+                <div className="text-[10px] text-slate-400">Runs</div>
+              </div>
+            </div>
+
+            {/* Search & Filters */}
+            <div className="p-3 border-b border-white/10 space-y-2">
+              <form onSubmit={handleSearchSubmit} className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search KIC ID, star, or planet..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-900/90 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400/60"
+                />
+              </form>
+              <div className="grid grid-cols-3 gap-1.5">
+                <select
+                  aria-label="Filter by job status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="px-2 py-1 rounded-md bg-slate-900/90 border border-white/10 text-[11px] text-slate-200 focus:outline-none"
+                >
+                  <option value="ALL">All Status</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="RUNNING">Running</option>
+                  <option value="FAILED">Failed</option>
+                </select>
+                <select
+                  aria-label="Filter by vetting assessment"
+                  value={vettingFilter}
+                  onChange={(e) => setVettingFilter(e.target.value)}
+                  className="px-2 py-1 rounded-md bg-slate-900/90 border border-white/10 text-[11px] text-slate-200 focus:outline-none"
+                >
+                  <option value="ALL">All Vetting</option>
+                  <option value="PLANETARY_TRANSIT_LIKE">Planetary-Like</option>
+                  <option value="POSSIBLE_ECLIPSING_BINARY">Eclipsing Binary</option>
+                  <option value="POSSIBLE_OFF_TARGET_CONTAMINANT">Contaminant</option>
+                  <option value="INCONCLUSIVE">Inconclusive</option>
+                </select>
+                <select
+                  aria-label="Filter by archive match"
+                  value={archiveFilter}
+                  onChange={(e) => setArchiveFilter(e.target.value)}
+                  className="px-2 py-1 rounded-md bg-slate-900/90 border border-white/10 text-[11px] text-slate-200 focus:outline-none"
+                >
+                  <option value="ALL">All Archive</option>
+                  <option value="EXACT_OR_STRONG_MATCH">Exact Match</option>
+                  <option value="NO_KNOWN_MATCH">Unmatched</option>
+                </select>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+                <span className="inline-flex items-center gap-1">
+                  <Filter className="w-3 h-3" />
+                  Showing {filteredTargets.length} of {targetGroups.length} targets
+                </span>
+              </div>
+            </div>
+
+            {/* Target List */}
+            <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+              {filteredTargets.map((target) => {
+                const isSelected = selectedObj?.targetKey === target.targetKey;
+                const vInfo = target.latestRun.assessment
+                  ? VETTING_DISPLAY[target.latestRun.assessment]
+                  : null;
+                const labelPrimary = target.hostname
+                  ? target.hostname
+                  : target.kepid
+                    ? `KIC ${target.kepid}`
+                    : target.targetKey;
+                return (
+                  <TiltedCard
+                    key={target.targetKey}
+                    as="button"
+                    type="button"
+                    maxTilt={4}
+                    onClick={() => {
+                      setSelectedObj({ kind: 'star', targetKey: target.targetKey });
+                      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                        setSidebarOpen(false);
+                      }
+                    }}
+                    className={`w-full text-left p-2.5 transition ${
+                      isSelected
+                        ? 'bg-sky-500/15 border-sky-400/50 shadow-sm'
+                        : 'bg-white/[0.025] hover:bg-white/[0.05] border-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-white truncate">
+                        {labelPrimary}
+                      </span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-300 shrink-0">
+                        {target.runs.length} {target.runs.length === 1 ? 'run' : 'runs'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      {target.kepid ? `KIC ${target.kepid}` : target.targetKey}
+                      {target.confirmedPlanetNames.length > 0 &&
+                        ` · ${target.confirmedPlanetNames.join(', ')}`}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                      {vInfo && (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded border ${vInfo.bg}`}>
+                          {vInfo.label}
+                        </span>
+                      )}
+                      {target.confirmedPlanetNames.length > 0 && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded border bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
+                          Confirmed Planet
+                        </span>
+                      )}
+                    </div>
+                  </TiltedCard>
+                );
+              })}
+            </div>
+          </aside>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open Stellar Systems Explorer"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] backdrop-blur-xl border border-white/15 text-xs font-medium text-white shadow-xl transition"
+          >
+            <Globe className="w-4 h-4 text-sky-400" />
+            <span>Systems ({filteredTargets.length})</span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          </button>
+        )}
+      </div>
+
+      {/* Floating Selected Star / Planet Information Panel */}
+      {selectedTarget && selectedObj && (
+        <div
+          ref={detailPanelRef}
+          className="absolute right-3 bottom-3 md:top-16 md:bottom-4 md:right-4 z-20 w-[calc(100%-1.5rem)] md:w-96 max-h-[58vh] md:max-h-full flex flex-col rounded-2xl bg-white/[0.03] backdrop-blur-xl border border-white/15 shadow-2xl overflow-hidden"
+        >
+          {/* Panel Header */}
+          <div className="p-4 border-b border-white/10 flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-sky-400 font-medium">
+                <Star className="w-3.5 h-3.5" />
+                {selectedObj.kind === 'planet'
+                  ? isSelectedPlanetConfirmed
+                    ? 'Confirmed Exoplanet'
+                    : 'Detected Transit Signal'
+                  : 'Kepler Host Star System'}
+              </div>
+              <h2 className="text-base font-semibold text-white mt-0.5">
+                {selectedObj.kind === 'planet'
+                  ? selectedObj.planetName ||
+                    `Signal around ${selectedTarget.kepid ? `KIC ${selectedTarget.kepid}` : selectedTarget.targetKey}`
+                  : selectedTargetTitle}
+              </h2>
+              <p className="text-xs text-slate-400">
+                Host: {selectedTarget.hostname || `KIC ${selectedTarget.kepid || selectedTarget.targetKey}`}
+                {selectedTarget.kepid ? ` (KIC ${selectedTarget.kepid})` : ''}
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() => setIsSidebarOpen(false)}
-              aria-label="Close map sidebar"
-              className="md:hidden p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg bg-[var(--bg-raised)]"
+              onClick={() => setSelectedObj(null)}
+              aria-label="Close details"
+              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 transition"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Search planets..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-[var(--bg-deep)] border border-[var(--border-hairline)] rounded-lg text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
-            />
-          </div>
-
-          <div className="relative">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] w-4 h-4 pointer-events-none" />
-            <select
-              value={filterClassification}
-              onChange={(e) => setFilterClassification(e.target.value)}
-              aria-label="Filter by classification"
-              className="w-full pl-9 pr-3 py-2 bg-[var(--bg-deep)] border border-[var(--border-hairline)] rounded-lg text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-            >
-              <option value="all">All Classifications</option>
-              <option value="confirmed">Confirmed Exoplanets</option>
-              <option value="candidate">Candidate Exoplanets</option>
-              <option value="false-positive">False Positives</option>
-            </select>
-          </div>
-
-          {/* 5 Compact Stat Cards */}
-          <div className="space-y-2 pt-1">
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--accent-muted)] border border-[rgba(14,165,233,0.28)]">
-              <span className="text-xs text-[var(--text-primary)]">Total Detected</span>
-              <span className="text-base font-mono font-semibold tabular-nums text-[var(--accent-hover)]">
-                {stats.total}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[rgba(16,185,129,0.08)] border border-[rgba(16,185,129,0.25)]">
-              <span className="text-xs text-[var(--text-primary)]">Confirmed Exoplanets</span>
-              <span className="flex items-center gap-2 text-base font-mono font-semibold tabular-nums text-[var(--status-confirmed)]">
-                <span className="w-2 h-2 rounded-full bg-[var(--status-confirmed)]" />
-                {stats.confirmed}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[rgba(245,158,11,0.08)] border border-[rgba(245,158,11,0.25)]">
-              <div>
-                <span className="block text-xs text-[var(--text-primary)]">Candidates</span>
-                <span className="block text-[10px] text-[var(--text-muted)]">Require study</span>
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {/* Scientific Distinction Banner */}
+            {selectedObj.kind === 'planet' && !isSelectedPlanetConfirmed && (
+              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
+                This 3D object represents an ExoNeural BLS transit signal or candidate,{' '}
+                <strong>not</strong> an officially confirmed exoplanet.
               </div>
-              <span className="flex items-center gap-2 text-base font-mono font-semibold tabular-nums text-[var(--status-candidate)]">
-                <span className="w-2 h-2 rounded-full bg-[var(--status-candidate)]" />
-                {stats.candidate}
-              </span>
-            </div>
+            )}
 
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[rgba(239,68,68,0.08)] border border-[rgba(239,68,68,0.25)]">
-              <div>
-                <span className="block text-xs text-[var(--text-primary)]">False Positives</span>
-                <span className="block text-[10px] text-[var(--text-muted)]">Not exoplanets</span>
-              </div>
-              <span className="flex items-center gap-2 text-base font-mono font-semibold tabular-nums text-[var(--status-false-positive)]">
-                <span className="w-2 h-2 rounded-full bg-[var(--status-false-positive)]" />
-                {stats.falsePositive}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--bg-deep)] border border-[var(--border-hairline)]">
-              <span className="text-xs text-[var(--text-secondary)]">Mean confidence</span>
-              <span className="text-sm font-mono font-semibold tabular-nums text-[var(--accent-hover)]">
-                {stats.avgConfidence}%
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Scrollable Target List */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-2">
-          {filteredPlanets.map((planet) => {
-            const colors = getClassificationColor(planet.classification);
-            const isSelected = selectedPlanet?.id === planet.id;
-            return (
-              <button
-                key={planet.id}
-                type="button"
-                onClick={() => handlePlanetClick(planet)}
-                onMouseEnter={() => setHoveredPlanet(planet.id)}
-                onMouseLeave={() => setHoveredPlanet(null)}
-                className={`w-full p-3 rounded-lg text-left transition-colors border ${
-                  isSelected
-                    ? 'bg-[var(--accent-muted)] border-[var(--accent)]'
-                    : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-sm font-medium text-[var(--text-primary)]">
-                    {planet.name}
-                  </span>
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: colors.main }}
-                  />
-                </div>
-                <div className="text-xs space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Confidence</span>
-                    <span className="font-mono tabular-nums" style={{ color: colors.main }}>
-                      {(planet.detectionConfidence * 100).toFixed(1)}%
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Classification</span>
-                    <span className="font-medium" style={{ color: colors.main }}>
-                      {getClassificationLabel(planet.classification)}
-                    </span>
-                  </div>
-                  <div className="w-full bg-[var(--bg-deep)] rounded-full h-1 mt-1.5 overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${planet.detectionConfidence * 100}%`,
-                        backgroundColor: colors.main,
-                      }}
-                    />
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </aside>
-
-      {/* Main Orbital System Canvas */}
-      <div
-        className={`flex-1 relative overflow-hidden select-none ${
-          isDragging ? 'cursor-grabbing' : 'cursor-grab'
-        }`}
-        onMouseDown={(e) => handleDragStart(e.clientX, e.clientY)}
-        onMouseMove={(e) => handleDragMove(e.clientX, e.clientY)}
-        onMouseUp={handleDragEnd}
-        onMouseLeave={handleDragEnd}
-        onTouchStart={(e) => {
-          if (e.touches.length === 1) {
-            handleDragStart(e.touches[0].clientX, e.touches[0].clientY);
-          }
-        }}
-        onTouchMove={(e) => {
-          if (e.touches.length === 1) {
-            handleDragMove(e.touches[0].clientX, e.touches[0].clientY);
-          }
-        }}
-        onTouchEnd={handleDragEnd}
-      >
-        <button
-          type="button"
-          onClick={() => setIsSidebarOpen(true)}
-          aria-label="Open map sidebar"
-          className="md:hidden absolute top-4 left-4 z-30 p-2.5 bg-[#070B14]/90 backdrop-blur-md rounded-lg border border-[var(--border-hairline)] text-[var(--accent-hover)]"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-
-        {/* Subtle Coordinate Grid */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none opacity-20"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(56, 189, 248, 0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.25) 1px, transparent 1px)',
-            backgroundSize: '56px 56px',
-            transform: `translate(${mapOffset.x}px, ${mapOffset.y}px) scale(${zoom})`,
-          }}
-        />
-
-        {/* Orbital System Stage */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div
-            className="relative"
-            style={{
-              width: '860px',
-              height: '860px',
-              transform: `translate(${mapOffset.x}px, ${mapOffset.y}px) scale(${zoom})`,
-            }}
-          >
-            {/* Concentric Orbital Rings & Degree Ticks */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 860 860"
-              className="absolute inset-0 w-full h-full pointer-events-none"
-            >
-              {[150, 230, 310, 390].map((r, i) => (
-                <g key={r}>
-                  <circle
-                    cx="430"
-                    cy="430"
-                    r={r}
-                    fill="none"
-                    stroke={i === 1 ? 'rgba(245, 158, 11, 0.22)' : 'rgba(148, 163, 184, 0.16)'}
-                    strokeWidth="1"
-                    strokeDasharray={i === 2 ? '4 6' : undefined}
-                  />
-                </g>
-              ))}
-              {/* Subtle radial crosshair */}
-              <line x1="430" y1="40" x2="430" y2="820" stroke="rgba(148, 163, 184, 0.07)" strokeWidth="1" />
-              <line x1="40" y1="430" x2="820" y2="430" stroke="rgba(148, 163, 184, 0.07)" strokeWidth="1" />
-            </svg>
-
-            {/* Central Host Star */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
-              <div
-                className="w-24 h-24 rounded-full"
-                style={{
-                  background:
-                    'radial-gradient(circle at 38% 35%, #FEF08A 0%, #F59E0B 48%, #9A3412 88%)',
-                  boxShadow:
-                    '0 0 70px rgba(245, 158, 11, 0.45), 0 0 140px rgba(234, 88, 12, 0.2)',
-                }}
-              />
-            </div>
-
-            {/* Orbiting Planets */}
-            {filteredPlanets.map((planet, index) => {
-              const angle = (index / Math.max(1, filteredPlanets.length)) * Math.PI * 2 - Math.PI / 4;
-              const radius = [150, 230, 310, 390][index % 4];
-              const x = Math.cos(angle) * radius;
-              const y = Math.sin(angle) * radius;
-
-              const size = Math.min(48, Math.max(22, 22 + (planet.radius / 3) * 14));
-              const colors = getClassificationColor(planet.classification);
-              const isHighlighted =
-                hoveredPlanet === planet.id || selectedPlanet?.id === planet.id;
-
-              return (
-                <button
-                  key={planet.id}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handlePlanetClick(planet);
-                  }}
-                  onMouseEnter={() => setHoveredPlanet(planet.id)}
-                  onMouseLeave={() => setHoveredPlanet(null)}
-                  aria-label={`Inspect ${planet.name}`}
-                  className="absolute cursor-pointer transition-transform duration-200 focus:outline-none"
-                  style={{
-                    left: `calc(50% + ${x}px)`,
-                    top: `calc(50% + ${y}px)`,
-                    transform: `translate(-50%, -50%) scale(${isHighlighted ? 1.15 : 1})`,
-                  }}
-                >
-                  {/* Classification ring */}
-                  <span
-                    className="block rounded-full border"
-                    style={{
-                      width: `${size + 12}px`,
-                      height: `${size + 12}px`,
-                      borderColor: colors.main,
-                      opacity: isHighlighted ? 0.9 : 0.45,
-                      padding: '5px',
-                    }}
-                  >
-                    <span
-                      className="block w-full h-full rounded-full"
-                      style={{
-                        background: colors.sphere,
-                        boxShadow: `0 0 18px ${colors.glow}`,
-                      }}
-                    />
-                  </span>
-
-                  {/* Floating Callout Label */}
-                  <div
-                    className={`absolute left-1/2 -translate-x-1/2 -top-11 whitespace-nowrap px-2.5 py-1 rounded bg-[#070B14]/90 border text-[11px] font-mono transition-opacity ${
-                      isHighlighted ? 'opacity-100' : 'opacity-80'
-                    }`}
-                    style={{ borderColor: `${colors.main}66` }}
-                  >
-                    <span className="text-[var(--text-primary)] font-medium block leading-tight">
-                      {planet.name}
-                    </span>
-                    <span className="text-[10px]" style={{ color: colors.main }}>
-                      [{(planet.detectionConfidence * 100).toFixed(1)}%]
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Selected Planet Inspector Card */}
-        {selectedPlanet && (
-          <div className="absolute top-4 right-4 w-11/12 max-w-xs bg-[#070B14]/95 backdrop-blur-xl rounded-xl p-5 border border-[var(--border-strong)] shadow-2xl z-30">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-base font-medium text-[var(--text-primary)]">
-                {selectedPlanet.name}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedPlanet(null)}
-                aria-label="Close planet details"
-                className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div
-              className="mb-4 p-3.5 rounded-lg border"
-              style={{
-                backgroundColor: `${getClassificationColor(selectedPlanet.classification).main}15`,
-                borderColor: `${getClassificationColor(selectedPlanet.classification).main}55`,
-              }}
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs text-[var(--text-secondary)]">AI Detection Score</span>
-                <TrendingUp
-                  className="w-3.5 h-3.5"
-                  style={{ color: getClassificationColor(selectedPlanet.classification).main }}
+            {/* NASA Artist's Concept Image (when confirmed planet media is available) */}
+            {activeMedia?.imageUrl && (
+              <div className="rounded-xl overflow-hidden border border-white/10 bg-slate-900/70">
+                <img
+                  src={activeMedia.imageUrl}
+                  alt={`${activePlanetName} — NASA Artist's Concept`}
+                  className="w-full h-36 object-cover"
                 />
+                <div className="px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-slate-300 bg-slate-950/70">
+                  <span>{activeMedia.imageType || "Artist's Concept (NASA)"}</span>
+                  {activeMedia.threeDUrl && (
+                    <a
+                      href={activeMedia.threeDUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 font-medium"
+                    >
+                      Explore in NASA 3D
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
               </div>
-              <div
-                className="text-2xl font-mono font-semibold tabular-nums"
-                style={{ color: getClassificationColor(selectedPlanet.classification).main }}
-              >
-                {(selectedPlanet.detectionConfidence * 100).toFixed(1)}%
+            )}
+
+            {/* Associated Confirmed Planets in this System */}
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-slate-400 mb-1.5">
+                System Bodies (Click to Focus Camera)
               </div>
-              <div
-                className="text-xs font-medium mt-0.5"
-                style={{ color: getClassificationColor(selectedPlanet.classification).main }}
-              >
-                {getClassificationLabel(selectedPlanet.classification)}
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedObj({ kind: 'star', targetKey: selectedTarget.targetKey })
+                  }
+                  className={`px-2.5 py-1 rounded-lg text-xs border transition ${
+                    selectedObj.kind === 'star'
+                      ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                      : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  ★ {selectedTarget.hostname || `KIC ${selectedTarget.kepid || selectedTarget.targetKey}`}
+                </button>
+                {selectedTarget.confirmedPlanetNames.map((pName) => {
+                  const isActive =
+                    selectedObj.kind === 'planet' && selectedObj.planetName === pName;
+                  return (
+                    <button
+                      key={pName}
+                      type="button"
+                      onClick={() =>
+                        setSelectedObj({
+                          kind: 'planet',
+                          targetKey: selectedTarget.targetKey,
+                          planetName: pName,
+                        })
+                      }
+                      className={`px-2.5 py-1 rounded-lg text-xs border transition ${
+                        isActive
+                          ? 'bg-sky-500/25 border-sky-400/60 text-sky-200'
+                          : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      ● {pName}
+                    </button>
+                  );
+                })}
               </div>
+              {selectedTarget.confirmedPlanetNames.length === 0 && (
+                <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                  No confirmed NASA Exoplanet Archive planets for this star — host star only rendered in 3D. Detected transit signals and vetting results are shown below.
+                </p>
+              )}
             </div>
 
-            <div className="space-y-2 text-xs font-mono tabular-nums mb-4">
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Mass</span>
-                <span className="text-[var(--text-primary)]">{selectedPlanet.mass.toFixed(2)} M⊕</span>
+            {/* Latest Detection & Vetting Summary */}
+            {latest && (
+              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {vettingInfo && (
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-md border font-medium ${vettingInfo.bg}`}
+                    >
+                      {vettingInfo.label}
+                    </span>
+                  )}
+                  {archiveBadge && (
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-md border ${archiveBadge.className}`}
+                    >
+                      {archiveBadge.label}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="p-2 rounded-lg bg-slate-900/70">
+                    <div className="text-[10px] text-slate-400">Detected Period</div>
+                    <div className="font-mono text-slate-100 mt-0.5">
+                      {latest.detected_period_days != null
+                        ? `${latest.detected_period_days.toFixed(4)} d`
+                        : 'Unavailable'}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-900/70">
+                    <div className="text-[10px] text-slate-400">Transit Depth</div>
+                    <div className="font-mono text-slate-100 mt-0.5">
+                      {latest.measured_depth_ppm != null
+                        ? `${Math.round(latest.measured_depth_ppm).toLocaleString()} ppm`
+                        : 'Unavailable'}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-900/70">
+                    <div className="text-[10px] text-slate-400">Detected Signals</div>
+                    <div className="font-mono text-slate-100 mt-0.5">
+                      {latest.n_signals ?? '—'}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-900/70">
+                    <div className="text-[10px] text-slate-400">NASA Catalog KOIs</div>
+                    <div className="font-mono text-slate-100 mt-0.5">
+                      {latest.koi_count ?? '—'}
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Radius</span>
-                <span className="text-[var(--text-primary)]">{selectedPlanet.radius.toFixed(2)} R⊕</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Orbital Period</span>
-                <span className="text-[var(--text-primary)]">
-                  {selectedPlanet.orbitalPeriod.toFixed(1)} days
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Temperature</span>
-                <span className="text-[var(--text-primary)]">
-                  {selectedPlanet.equilibriumTemp.toFixed(0)} K
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-muted)]">Distance</span>
-                <span className="text-[var(--text-primary)]">{selectedPlanet.distance.toFixed(3)} AU</span>
-              </div>
-            </div>
+            )}
 
-            <button
-              type="button"
-              onClick={handleViewDetails}
-              className="w-full py-2.5 px-4 bg-[#0099FF] hover:bg-[#0EA5E9] text-white rounded-lg text-xs font-medium transition-colors"
-            >
-              Inspect telemetry →
-            </button>
-          </div>
-        )}
-
-        {/* Classification Legend (Bottom-Left) */}
-        <div className="hidden sm:block absolute bottom-4 left-4 bg-[#070B14]/90 backdrop-blur-md rounded-xl p-4 border border-[var(--border-hairline)] z-20">
-          <div className="text-xs space-y-2">
-            <div className="font-medium text-[var(--text-primary)] mb-2">Classification Legend</div>
-            <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-confirmed)]" />
-              <span>Confirmed Exoplanet</span>
-            </div>
-            <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-candidate)]" />
-              <span>Candidate Exoplanet</span>
-            </div>
-            <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[var(--status-false-positive)]" />
-              <span>False Positive</span>
-            </div>
-            <div className="pt-2 mt-2 border-t border-[var(--border-hairline)] flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-              <MousePointerClick className="w-3.5 h-3.5" />
-              <span>Click planets for details</span>
+            {/* Saved Analysis Runs */}
+            <div>
+              <h3 className="text-xs font-semibold text-slate-200 mb-2">
+                Saved Analysis Runs ({selectedTarget.runs.length})
+              </h3>
+              <div className="space-y-2">
+                {selectedTarget.runs.map((run) => (
+                  <div
+                    key={run.job_id}
+                    className="p-2.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-mono text-slate-300">{run.status}</span>
+                      <span className="text-slate-400">{formatDate(run.created_at)}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenAnalysisRun(run.job_id)}
+                      className="w-full py-1.5 px-3 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-medium text-sky-200 transition"
+                    >
+                      Open Run in Analysis Explorer
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
-
-        {/* Zoom & Reset Controls (Bottom-Right) */}
-        <div className="absolute bottom-4 right-4 flex flex-col gap-1.5 z-20">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(z + 0.2, 2))}
-            aria-label="Zoom in"
-            className="p-2.5 bg-[#070B14]/90 backdrop-blur-md rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[var(--text-primary)] transition-colors"
-          >
-            <ZoomIn className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(z - 0.2, 0.5))}
-            aria-label="Zoom out"
-            className="p-2.5 bg-[#070B14]/90 backdrop-blur-md rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[var(--text-primary)] transition-colors"
-          >
-            <ZoomOut className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleResetView}
-            aria-label="Reset map view"
-            className="p-2.5 bg-[#070B14]/90 backdrop-blur-md rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[var(--text-primary)] transition-colors"
-          >
-            <Crosshair className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+      )}
     </div>
   );
 };

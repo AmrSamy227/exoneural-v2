@@ -15,6 +15,8 @@ import {
   XCircle,
   Flame,
 } from 'lucide-react';
+import TiltedCard from './ui/TiltedCard';
+import CustomSelect from './ui/CustomSelect';
 
 const PARAMS = [
   // Orbital / System Parameters
@@ -85,15 +87,12 @@ const PRESETS = {
 };
 
 const ACCURACIES_DATA = {
-  LightGBM: 0.9295,
-  XGBoost: 0.9275,
-  RandomForest: 0.9314,
-  Ensemble: 0.9314,
+  LightGBM: 0.9352,
 };
 
 type ModelName = keyof typeof ACCURACIES_DATA;
 type Category = 'orbital' | 'planet' | 'stellar' | 'transit' | 'flags';
-const modelOptions: ModelName[] = ['LightGBM', 'XGBoost', 'RandomForest', 'Ensemble'];
+const modelOptions: ModelName[] = ['LightGBM'];
 const categories: { id: Category; label: string }[] = [
   { id: 'orbital', label: 'Orbital' },
   { id: 'planet', label: 'Planet' },
@@ -113,6 +112,7 @@ export interface ExternalFormConfig {
   preset?: keyof typeof PRESETS;
   inputMode?: 'manual' | 'csv';
   step?: 1 | 2 | 3;
+  overrides?: Record<string, number>;
   nonce: number;
 }
 
@@ -584,56 +584,37 @@ const Step1ModelSelection: React.FC<Step1Props> = ({
           <Cpu className="w-4 h-4 text-[var(--accent)]" strokeWidth={1.5} />
           <span>Classifier model</span>
         </label>
-        <select
+        <CustomSelect
           id="model-select"
           value={selectedModel}
-          onChange={(e) => setSelectedModel(e.target.value as ModelName)}
-          className="w-full px-3.5 py-2.5 bg-[var(--bg-deep)] border border-[var(--border-hairline)] rounded-lg text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none transition-colors"
-        >
-          {modelOptions.map((model) => (
-            <option key={model} value={model}>
-              {model}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => setSelectedModel(v as ModelName)}
+          options={modelOptions.map((m) => ({ value: m, label: m }))}
+        />
 
-        {selectedModel !== 'Ensemble' && (
-          <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3">
-            <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" strokeWidth={1.5} />
-              <span>Model hyperparameters</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                { key: 'n_estimators', label: 'Estimators', min: 1, step: 1 },
-                { key: 'max_depth', label: 'Max depth', min: 1, step: 1 },
-                { key: 'learning_rate', label: 'Learning rate', min: 0.01, step: 0.01 },
-              ].map(({ key, label, min, step }) => {
-                const hKey = key as keyof Hyperparameters;
-                return (
-                  <div key={key}>
-                    <label
-                      htmlFor={`hp-${key}`}
-                      className="block text-xs text-[var(--text-muted)] mb-1"
-                    >
-                      {label}
-                    </label>
-                    <input
-                      id={`hp-${key}`}
-                      type="number"
-                      name={key}
-                      value={hyperparams[hKey]}
-                      onChange={handleHyperparamChange}
-                      min={min}
-                      step={step}
-                      className="w-full px-3 py-2 bg-[var(--bg-deep)] border border-[var(--border-hairline)] rounded-lg text-sm font-mono tabular-nums text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none transition-colors"
-                    />
-                  </div>
-                );
-              })}
-            </div>
+        <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" strokeWidth={1.5} />
+            <span>Deployed model configuration (Kepler KOI 31-Feature)</span>
           </div>
-        )}
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { label: 'Estimators', value: '500' },
+              { label: 'Max depth', value: '6' },
+              { label: 'Learning rate', value: '0.03' },
+            ].map(({ label, value }) => (
+              <div
+                key={label}
+                className="px-3 py-2 bg-[var(--bg-deep)] border border-[var(--border-hairline)] rounded-lg"
+              >
+                <span className="block text-[11px] text-[var(--text-muted)]">{label}</span>
+                <span className="text-sm font-mono text-[var(--text-primary)]">{value}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Accepts 25 KOI parameters, derives 6 physical ratios server-side (31 features total). Historical held-out test accuracy: 93.52% (not a guarantee for an individual prediction).
+          </p>
+        </div>
       </div>
 
       <button
@@ -672,7 +653,11 @@ const PredictionForm: React.FC<PredictionFormProps> = ({ onPredict, loading, ext
     }
     if (externalConfig.preset) {
       const preset = PRESETS[externalConfig.preset];
-      const stringified = Object.entries(preset).reduce(
+      const merged = {
+        ...preset,
+        ...(externalConfig.overrides || {}),
+      };
+      const stringified = Object.entries(merged).reduce(
         (acc, [key, value]) => ({ ...acc, [key]: String(value) }),
         {} as Record<string, string>
       );
@@ -729,19 +714,24 @@ const PredictionForm: React.FC<PredictionFormProps> = ({ onPredict, loading, ext
   }, [step, onPredict, loading, selectedModel, hyperparams, formData, inputMethod, activePreset]);
 
   return (
-    <section aria-label="Target parameter configuration" className="surface-panel p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 mb-5 border-b border-[var(--border-hairline)]">
+    <TiltedCard
+      as="section"
+      aria-label="Target parameter configuration"
+      maxTilt={2.2}
+      className="p-6"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 mb-5 border-b border-white/10">
         <div>
           <h2 className="text-lg font-medium text-[var(--text-primary)]">
-            Transit Classification
+            KOI Classification
           </h2>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Configure classifier and enter 25 Kepler target parameters
+            Classify existing Kepler Objects of Interest using the trained LightGBM model
           </p>
         </div>
 
         {/* Interactive step tabs */}
-        <nav aria-label="Prediction steps" className="flex items-center gap-1 bg-[var(--bg-deep)] p-1 rounded-lg border border-[var(--border-hairline)]">
+        <nav aria-label="Prediction steps" className="flex items-center gap-1 bg-white/[0.04] p-1 rounded-lg border border-white/10">
           {steps.map((s) => (
             <button
               key={s.id}
@@ -749,7 +739,7 @@ const PredictionForm: React.FC<PredictionFormProps> = ({ onPredict, loading, ext
               onClick={() => setStep(s.id)}
               className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 step === s.id
-                  ? 'bg-[var(--bg-raised)] text-[var(--text-primary)]'
+                  ? 'bg-white/10 text-[var(--text-primary)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
               }`}
             >
@@ -760,7 +750,7 @@ const PredictionForm: React.FC<PredictionFormProps> = ({ onPredict, loading, ext
       </div>
 
       <AnimatePresence mode="wait">{currentStepComponent}</AnimatePresence>
-    </section>
+    </TiltedCard>
   );
 };
 

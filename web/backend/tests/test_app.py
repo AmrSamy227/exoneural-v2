@@ -154,5 +154,84 @@ class TestModelLoading:
     def test_model_initialization(self):
         """Test that the model initializes properly."""
         assert predictor is not None
-        # Note: In a real test environment, you might want to mock the model loading
-        # to avoid requiring actual model files during testing
+        assert predictor.model_loaded is True
+        assert predictor.model is not None
+        assert predictor.scaler is not None
+        assert predictor.imputer is not None
+
+
+class TestAuditRegressions:
+    def test_health_alias_and_datasets(self, client):
+        resp = client.get('/health')
+        assert resp.status_code == 200
+        assert resp.get_json()['model_loaded'] is True
+
+        ds_resp = client.get('/datasets')
+        assert ds_resp.status_code == 200
+        ds_data = ds_resp.get_json()
+        assert ds_data['status'] == 'success'
+        filenames = {d['filename'] for d in ds_data['datasets']}
+        assert {'Kepler.csv', 'K2.csv', 'TESS.csv'}.issubset(filenames)
+
+    def test_predict_accepts_frontend_metadata_and_null_imputation(self, client, sample_prediction_data):
+        payload = {
+            **sample_prediction_data,
+            'koi_smet': None,
+            'model_name': 'LightGBM',
+            'n_estimators': 500,
+            'max_depth': 6,
+            'learning_rate': 0.03,
+        }
+        resp = client.post('/predict', data=json.dumps(payload), content_type='application/json')
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert data['status'] == 'success'
+        assert data['prediction'] in ['False Positive', 'Candidate Exoplanet', 'Confirmed Exoplanet']
+        assert 'inference_ms' in data
+
+    def test_predict_real_nasa_kepler_rows(self, client):
+        import os, pandas as pd
+        kepler_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'Data', 'Kepler.csv'))
+        df = pd.read_csv(kepler_path, comment='#', low_memory=False)
+        cols = [
+            'koi_period', 'koi_prad', 'koi_sma', 'koi_incl', 'koi_teq',
+            'koi_insol', 'koi_impact', 'koi_duration', 'koi_depth', 'koi_dor',
+            'koi_eccen', 'koi_ror', 'koi_steff', 'koi_slogg', 'koi_smet',
+            'koi_srad', 'koi_smass', 'koi_srho', 'koi_num_transits', 'koi_count',
+            'koi_model_snr', 'koi_fpflag_nt', 'koi_fpflag_ss', 'koi_fpflag_co',
+            'koi_fpflag_ec'
+        ]
+        samples = []
+        for disp in ['CONFIRMED', 'CANDIDATE', 'FALSE POSITIVE']:
+            row = df[df['koi_disposition'] == disp].iloc[0][cols]
+            item = {k: (None if pd.isna(v) else (int(v) if 'fpflag' in k else float(v))) for k, v in row.items()}
+            samples.append(item)
+
+        resp = client.post('/batch_predict', data=json.dumps({'data': samples}), content_type='application/json')
+        assert resp.status_code == 200
+        res = resp.get_json()
+        assert res['total_processed'] == 3
+        assert res['results'][0]['prediction'] == 'Confirmed Exoplanet'
+        assert res['results'][2]['prediction'] == 'False Positive'
+
+    def test_predict_returns_503_when_model_unloaded(self, client, sample_prediction_data, monkeypatch):
+        monkeypatch.setattr(predictor, 'model_loaded', False)
+        resp = client.post('/predict', data=json.dumps(sample_prediction_data), content_type='application/json')
+        assert resp.status_code == 503
+        data = resp.get_json()
+        assert data['status'] == 'error'
+
+    def test_concurrent_predict_requests(self, sample_prediction_data):
+        from concurrent.futures import ThreadPoolExecutor
+        from app import limiter
+        limiter.reset()
+
+        def call_once(_):
+            with app.test_client() as c:
+                r = c.post('/predict', data=json.dumps(sample_prediction_data), content_type='application/json')
+                data = r.get_json() or {}
+                return r.status_code, data.get('prediction')
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            outcomes = list(ex.map(call_once, range(6)))
+        assert all(code == 200 and pred == 'Confirmed Exoplanet' for code, pred in outcomes)

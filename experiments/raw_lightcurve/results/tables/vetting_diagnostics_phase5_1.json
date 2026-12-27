@@ -1,0 +1,407 @@
+{
+  "total_runtime_s": 1.61,
+  "targets": [
+    {
+      "kepid": 11446443,
+      "target_label": "Kepler-1 b",
+      "kepmag": 11.338,
+      "tpf_2d": {
+        "available": true,
+        "tpf_file": "kplr011446443-2009131105131_lpd-targ.fits.gz",
+        "kepmag": 11.338,
+        "quarter": 0,
+        "n_in_transit_frames": 8,
+        "n_oot_frames": 417,
+        "oot_centroid": [
+          4.2131,
+          3.8996
+        ],
+        "diff_centroid": [
+          4.2428,
+          3.824
+        ],
+        "tpf_shift_px": 0.0813,
+        "tpf_shift_sigma": 8.13,
+        "diff_peak_snr": 1843.81
+      },
+      "centroid_1d": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": -0.000129,
+        "dy_px": 0.000221,
+        "centroid_shift_px": 0.000256,
+        "centroid_shift_sigma": 4.18,
+        "in_transit_samples": 42,
+        "oot_samples": 1765
+      },
+      "vetting_phase5_1": {
+        "assessment": "PLANETARY_TRANSIT_LIKE",
+        "confidence": 0.85,
+        "eb_score": 0.0,
+        "artifact_flag_count": 0,
+        "secondary_interpretation": "none_detected",
+        "bright_star_saturation_caution": false,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=20.90, SNR=172.8)",
+          "Consistent positive dips across 17 transits (100%)",
+          "Odd/even depths physically consistent (1.6% rel diff)",
+          "No significant secondary eclipse (SNR=2.4 < 4.0)",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.28)",
+          "2D TPF difference-image centroid stable (0.081 px, 8.1 sigma)",
+          "1D centroid stable (0.00026 px, 4.2 sigma)"
+        ],
+        "contradicting_evidence": [],
+        "cautions": [
+          "Odd/even statistical diff (7.36 sigma) is <5% of depth (1.6%) \u2014 consistent with 30-min cadence sampling jitter (dur=1.20h)"
+        ],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "tpf_2d_difference_imaging",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [],
+        "explanation": "Consistent U-shaped transits with no significant stellar secondary eclipse, odd/even asymmetry, or centroid offset."
+      }
+    },
+    {
+      "kepid": 10666592,
+      "target_label": "Kepler-2 b",
+      "kepmag": 9.71,
+      "tpf_2d": {
+        "available": true,
+        "tpf_file": "kplr010666592-2009131105131_lpd-targ.fits.gz",
+        "kepmag": 9.71,
+        "quarter": 0,
+        "n_in_transit_frames": 32,
+        "n_oot_frames": 373,
+        "oot_centroid": [
+          7.5474,
+          5.4736
+        ],
+        "diff_centroid": [
+          7.4337,
+          5.3032
+        ],
+        "tpf_shift_px": 0.2049,
+        "tpf_shift_sigma": 20.49,
+        "diff_peak_snr": 3240.95
+      },
+      "centroid_1d": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": 6.2e-05,
+        "dy_px": -0.0006,
+        "centroid_shift_px": 0.000603,
+        "centroid_shift_sigma": 19.3,
+        "in_transit_samples": 122,
+        "oot_samples": 1636
+      },
+      "vetting_phase5_1": {
+        "assessment": "PLANETARY_TRANSIT_LIKE",
+        "confidence": 0.85,
+        "eb_score": 0.0,
+        "artifact_flag_count": 0,
+        "secondary_interpretation": "planetary_occultation_candidate",
+        "bright_star_saturation_caution": true,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=16.08, SNR=329.2)",
+          "Consistent positive dips across 19 transits (100%)",
+          "Odd/even depths consistent (2.51 sigma, 0.9% rel diff)",
+          "Weak secondary eclipse (SNR=12.0, depth=111 ppm, ratio=0.0179 < 0.05) consistent with planetary thermal/reflected light",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.15)",
+          "2D TPF centroid stable (0.205 px) despite bright-star saturation (Kp=9.71)"
+        ],
+        "contradicting_evidence": [],
+        "cautions": [
+          "1D MOM_CENTR shift (0.00060 px, 19.3 sigma) discounted due to bright-star saturation (Kp=9.71 <= 11.3)"
+        ],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "tpf_2d_difference_imaging",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [],
+        "explanation": "Consistent U-shaped transits with no significant stellar secondary eclipse, odd/even asymmetry, or centroid offset."
+      }
+    },
+    {
+      "kepid": 6922244,
+      "target_label": "Kepler-8 b",
+      "kepmag": 13.563,
+      "tpf_2d": {
+        "available": false,
+        "reason": "Not in priority TPF sample"
+      },
+      "centroid_1d": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": 2.4e-05,
+        "dy_px": -4.3e-05,
+        "centroid_shift_px": 4.9e-05,
+        "centroid_shift_sigma": 0.65,
+        "in_transit_samples": 55,
+        "oot_samples": 1798
+      },
+      "vetting_phase5_1": {
+        "assessment": "PLANETARY_TRANSIT_LIKE",
+        "confidence": 0.85,
+        "eb_score": 0.0,
+        "artifact_flag_count": 0,
+        "secondary_interpretation": "none_detected",
+        "bright_star_saturation_caution": false,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=19.93, SNR=169.7)",
+          "Consistent positive dips across 11 transits (100%)",
+          "Odd/even depths consistent (2.47 sigma, 1.6% rel diff)",
+          "No significant secondary eclipse (SNR=3.1 < 4.0)",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.14)",
+          "1D centroid stable (0.00005 px, 0.7 sigma)"
+        ],
+        "contradicting_evidence": [],
+        "cautions": [],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Consistent U-shaped transits with no significant stellar secondary eclipse, odd/even asymmetry, or centroid offset."
+      }
+    },
+    {
+      "kepid": 10526549,
+      "target_label": "Kepler-660 b",
+      "kepmag": 15.302,
+      "tpf_2d": {
+        "available": false,
+        "reason": "Not in priority TPF sample"
+      },
+      "centroid_1d": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": 4.7e-05,
+        "dy_px": 1.3e-05,
+        "centroid_shift_px": 4.9e-05,
+        "centroid_shift_sigma": 0.32,
+        "in_transit_samples": 60,
+        "oot_samples": 5161
+      },
+      "vetting_phase5_1": {
+        "assessment": "PLANETARY_TRANSIT_LIKE",
+        "confidence": 0.85,
+        "eb_score": 0.0,
+        "artifact_flag_count": 0,
+        "secondary_interpretation": "none_detected",
+        "bright_star_saturation_caution": false,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=42.24, SNR=23.6)",
+          "Consistent positive dips across 12 transits (100%)",
+          "Odd/even depths consistent (0.13 sigma, 1.1% rel diff)",
+          "No significant secondary eclipse (SNR=3.2 < 4.0)",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.06)",
+          "1D centroid stable (0.00005 px, 0.3 sigma)"
+        ],
+        "contradicting_evidence": [],
+        "cautions": [],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Consistent U-shaped transits with no significant stellar secondary eclipse, odd/even asymmetry, or centroid offset."
+      }
+    },
+    {
+      "kepid": 8552202,
+      "target_label": "K00914.01 (Cand)",
+      "kepmag": 15.371,
+      "tpf_2d": {
+        "available": false,
+        "reason": "Not in priority TPF sample"
+      },
+      "centroid_1d": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": -8e-05,
+        "dy_px": 1.3e-05,
+        "centroid_shift_px": 8.1e-05,
+        "centroid_shift_sigma": 0.66,
+        "in_transit_samples": 88,
+        "oot_samples": 3070
+      },
+      "vetting_phase5_1": {
+        "assessment": "PLANETARY_TRANSIT_LIKE",
+        "confidence": 0.85,
+        "eb_score": 0.0,
+        "artifact_flag_count": 0,
+        "secondary_interpretation": "none_detected",
+        "bright_star_saturation_caution": false,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=12.63, SNR=8.6)",
+          "Consistent positive dips across 19 transits (95%)",
+          "Odd/even depths consistent (0.85 sigma, 17.6% rel diff)",
+          "No significant secondary eclipse (SNR=3.4 < 4.0)",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.09)",
+          "1D centroid stable (0.00008 px, 0.7 sigma)"
+        ],
+        "contradicting_evidence": [],
+        "cautions": [],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Consistent U-shaped transits with no significant stellar secondary eclipse, odd/even asymmetry, or centroid offset."
+      }
+    },
+    {
+      "kepid": 10419211,
+      "target_label": "K00742.01 (FP-EB)",
+      "kepmag": 15.472,
+      "tpf_2d": {
+        "available": true,
+        "tpf_file": "kplr010419211-2009166043257_lpd-targ.fits.gz",
+        "kepmag": 15.472,
+        "quarter": 1,
+        "n_in_transit_frames": 15,
+        "n_oot_frames": 1427,
+        "oot_centroid": [
+          2.4335,
+          1.4721
+        ],
+        "diff_centroid": [
+          2.4911,
+          1.3685
+        ],
+        "tpf_shift_px": 0.1186,
+        "tpf_shift_sigma": 11.86,
+        "diff_peak_snr": 60.22
+      },
+      "centroid_1d": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": 0.000108,
+        "dy_px": 3e-06,
+        "centroid_shift_px": 0.000108,
+        "centroid_shift_sigma": 0.59,
+        "in_transit_samples": 48,
+        "oot_samples": 5162
+      },
+      "vetting_phase5_1": {
+        "assessment": "POSSIBLE_ECLIPSING_BINARY",
+        "confidence": 0.79,
+        "eb_score": 2.0,
+        "artifact_flag_count": 0,
+        "secondary_interpretation": "stellar_secondary_candidate",
+        "bright_star_saturation_caution": false,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=50.74, SNR=184.5)",
+          "Consistent positive dips across 10 transits (100%)",
+          "Odd/even depths consistent (0.36 sigma, 0.3% rel diff)",
+          "2D TPF difference-image centroid stable (0.119 px, 11.9 sigma)",
+          "1D centroid stable (0.00011 px, 0.6 sigma)"
+        ],
+        "contradicting_evidence": [
+          "Deep secondary eclipse near phase 0.56 (SNR=9.4, depth=638 ppm, ratio=0.0441)",
+          "V-shaped grazing profile (inner/outer ratio=1.54)"
+        ],
+        "cautions": [],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "tpf_2d_difference_imaging",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [],
+        "explanation": "Multiple independent diagnostics indicate an eclipsing binary or background blend."
+      }
+    },
+    {
+      "kepid": 3554600,
+      "target_label": "K00803.01 (FP-NT)",
+      "kepmag": 15.559,
+      "tpf_2d": {
+        "available": true,
+        "tpf_file": "kplr003554600-2009259160929_lpd-targ.fits.gz",
+        "kepmag": 15.559,
+        "quarter": 2,
+        "n_in_transit_frames": 128,
+        "n_oot_frames": 3550,
+        "oot_centroid": [
+          1.8806,
+          1.1217
+        ],
+        "diff_centroid": [
+          2.5027,
+          0.9663
+        ],
+        "tpf_shift_px": 0.6412,
+        "tpf_shift_sigma": 54.26,
+        "diff_peak_snr": 42.31
+      },
+      "centroid_1d": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": -0.002947,
+        "dy_px": 0.000638,
+        "centroid_shift_px": 0.003015,
+        "centroid_shift_sigma": 32.32,
+        "in_transit_samples": 240,
+        "oot_samples": 6828
+      },
+      "vetting_phase5_1": {
+        "assessment": "POSSIBLE_ECLIPSING_BINARY",
+        "confidence": 0.95,
+        "eb_score": 5.0,
+        "artifact_flag_count": 1,
+        "secondary_interpretation": "stellar_secondary_candidate",
+        "bright_star_saturation_caution": false,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=12.05, SNR=8.6)",
+          "Consistent positive dips across 22 transits (91%)",
+          "Odd/even depths consistent (0.32 sigma, 6.9% rel diff)"
+        ],
+        "contradicting_evidence": [
+          "High transit-to-transit depth scatter (CV=0.60)",
+          "Deep secondary eclipse near phase 0.605 (SNR=9.4, depth=370 ppm, ratio=0.9878)",
+          "V-shaped grazing profile (inner/outer ratio=1.60)",
+          "2D TPF difference-image centroid shift (0.641 px, 54.3 sigma)",
+          "1D flux-weighted centroid shift (0.00301 px, 32.3 sigma)"
+        ],
+        "cautions": [],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "tpf_2d_difference_imaging",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [],
+        "explanation": "Multiple independent diagnostics indicate an eclipsing binary or background blend."
+      }
+    }
+  ]
+}

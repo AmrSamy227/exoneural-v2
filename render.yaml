@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: exoneural-api
+    runtime: python
+    plan: starter
+    rootDir: web/backend
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --worker-class gthread --workers 1 --threads 4 --timeout 180 --graceful-timeout 30 --access-logfile - --error-logfile - app:app
+    healthCheckPath: /health
+    disk:
+      name: exoneural-data
+      mountPath: /var/data/exoneural
+      sizeGB: 2
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: FLASK_ENV
+        value: production
+      - key: FLASK_DEBUG
+        value: "False"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: STORAGE_DIR
+        value: /var/data/exoneural
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: LC_MAX_WORKERS
+        value: "2"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "60"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CORS_ORIGIN_REGEX
+        sync: false

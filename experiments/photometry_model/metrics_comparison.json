@@ -1,0 +1,198 @@
+{
+  "n_train": 6120,
+  "n_val": 1531,
+  "n_test": 1913,
+  "n_photometry_features": 34,
+  "photometry_features": [
+    "koi_period",
+    "koi_prad",
+    "koi_sma",
+    "koi_incl",
+    "koi_teq",
+    "koi_insol",
+    "koi_impact",
+    "koi_duration",
+    "koi_depth",
+    "koi_dor",
+    "koi_eccen",
+    "koi_ror",
+    "koi_steff",
+    "koi_slogg",
+    "koi_smet",
+    "koi_srad",
+    "koi_smass",
+    "koi_srho",
+    "koi_num_transits",
+    "koi_model_snr",
+    "koi_max_sngle_ev",
+    "koi_max_mult_ev",
+    "koi_bin_oedp_sig",
+    "koi_kepmag",
+    "koi_fwm_stat_sig",
+    "koi_dicco_msky",
+    "koi_dikco_msky",
+    "planet_star_radius_ratio",
+    "period_duration_ratio",
+    "star_density_proxy",
+    "insol_teq_ratio",
+    "signal_strength",
+    "duty_cycle",
+    "ses_mes_ratio"
+  ],
+  "baseline": {
+    "model": "Baseline LightGBM (31 features, with koi_fpflag_*)",
+    "accuracy": 0.9352,
+    "macro_precision": 0.9119,
+    "macro_recall": 0.9144,
+    "macro_f1": 0.9131,
+    "weighted_f1": 0.9354,
+    "per_class_recall": {
+      "FALSE POSITIVE": 0.9907,
+      "CANDIDATE": 0.8636,
+      "CONFIRMED": 0.8889
+    },
+    "fp_misclassified_as_confirmed": 0,
+    "fp_misclassification_rate": 0.0093,
+    "log_loss": 0.1699,
+    "ece_10bin": 0.0078,
+    "brier_score": 0.0977,
+    "confusion_matrix": [
+      [
+        959,
+        9,
+        0
+      ],
+      [
+        2,
+        342,
+        52
+      ],
+      [
+        4,
+        57,
+        488
+      ]
+    ],
+    "classification_report": "                precision    recall  f1-score   support\n\nFALSE POSITIVE     0.9938    0.9907    0.9922       968\n     CANDIDATE     0.8382    0.8636    0.8507       396\n     CONFIRMED     0.9037    0.8889    0.8962       549\n\n      accuracy                         0.9352      1913\n     macro avg     0.9119    0.9144    0.9131      1913\n  weighted avg     0.9357    0.9352    0.9354      1913\n"
+  },
+  "experimental_lgbm": {
+    "model": "Experimental LightGBM (34 photometry features, no fpflags, iter=338)",
+    "accuracy": 0.8343,
+    "macro_precision": 0.8029,
+    "macro_recall": 0.8151,
+    "macro_f1": 0.8082,
+    "weighted_f1": 0.8366,
+    "per_class_recall": {
+      "FALSE POSITIVE": 0.8533,
+      "CANDIDATE": 0.6793,
+      "CONFIRMED": 0.9126
+    },
+    "fp_misclassified_as_confirmed": 13,
+    "fp_misclassification_rate": 0.1467,
+    "log_loss": 0.3893,
+    "ece_10bin": 0.0328,
+    "brier_score": 0.2286,
+    "confusion_matrix": [
+      [
+        826,
+        129,
+        13
+      ],
+      [
+        74,
+        269,
+        53
+      ],
+      [
+        11,
+        37,
+        501
+      ]
+    ],
+    "classification_report": "                precision    recall  f1-score   support\n\nFALSE POSITIVE     0.9067    0.8533    0.8792       968\n     CANDIDATE     0.6184    0.6793    0.6474       396\n     CONFIRMED     0.8836    0.9126    0.8978       549\n\n      accuracy                         0.8343      1913\n     macro avg     0.8029    0.8151    0.8082      1913\n  weighted avg     0.8404    0.8343    0.8366      1913\n"
+  },
+  "experimental_rf": {
+    "model": "Experimental RandomForest (34 photometry features, no fpflags)",
+    "accuracy": 0.8374,
+    "macro_precision": 0.8066,
+    "macro_recall": 0.8078,
+    "macro_f1": 0.8067,
+    "weighted_f1": 0.8356,
+    "per_class_recall": {
+      "FALSE POSITIVE": 0.874,
+      "CANDIDATE": 0.6187,
+      "CONFIRMED": 0.9308
+    },
+    "fp_misclassified_as_confirmed": 17,
+    "fp_misclassification_rate": 0.126,
+    "log_loss": 0.4039,
+    "ece_10bin": 0.0444,
+    "brier_score": 0.2316,
+    "confusion_matrix": [
+      [
+        846,
+        105,
+        17
+      ],
+      [
+        96,
+        245,
+        55
+      ],
+      [
+        18,
+        20,
+        511
+      ]
+    ],
+    "classification_report": "                precision    recall  f1-score   support\n\nFALSE POSITIVE     0.8812    0.8740    0.8776       968\n     CANDIDATE     0.6622    0.6187    0.6397       396\n     CONFIRMED     0.8765    0.9308    0.9028       549\n\n      accuracy                         0.8374      1913\n     macro avg     0.8066    0.8078    0.8067      1913\n  weighted avg     0.8345    0.8374    0.8356      1913\n"
+  },
+  "group_kfold_5_accuracy": {
+    "experimental_lgbm_mean": 0.8402,
+    "experimental_lgbm_std": 0.0086,
+    "experimental_rf_mean": 0.8389,
+    "experimental_rf_std": 0.0101
+  },
+  "top_10_features_lgbm": [
+    [
+      "koi_dikco_msky",
+      1521
+    ],
+    [
+      "koi_model_snr",
+      1413
+    ],
+    [
+      "koi_max_mult_ev",
+      1204
+    ],
+    [
+      "koi_duration",
+      1162
+    ],
+    [
+      "koi_kepmag",
+      1159
+    ],
+    [
+      "koi_prad",
+      1148
+    ],
+    [
+      "koi_dicco_msky",
+      1133
+    ],
+    [
+      "koi_srho",
+      1106
+    ],
+    [
+      "koi_impact",
+      1101
+    ],
+    [
+      "ses_mes_ratio",
+      1079
+    ]
+  ]
+}

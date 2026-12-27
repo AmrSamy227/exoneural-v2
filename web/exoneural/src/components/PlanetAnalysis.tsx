@@ -1,735 +1,726 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import axios from 'axios';
 import {
   Activity,
-  Droplet,
-  Wind,
-  Zap,
-  Globe,
-  TrendingUp,
   AlertTriangle,
+  ArrowRight,
+  Box,
   CheckCircle2,
-  Search,
-  Telescope,
+  ExternalLink,
+  Globe,
+  Loader2,
   Menu,
+  Search,
+  Sparkles,
+  Telescope,
   X,
-  Clock,
-  Thermometer,
-  Scale,
-  CircleDot,
+  XCircle,
 } from 'lucide-react';
 import {
   ComposedChart,
+  LineChart,
   Line,
   Scatter,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  ReferenceArea,
   ResponsiveContainer,
 } from 'recharts';
-import type { Planet } from '../App';
+import type {
+  AnalysisJobDetail,
+  AnalysisJobSummary,
+  PlanetMedia,
+} from '../types/analysis';
+import { VETTING_DISPLAY } from '../types/analysis';
+import TiltedCard from './ui/TiltedCard';
 
 interface PlanetAnalysisProps {
-  planets: Planet[];
-  selectedPlanet?: Planet | null;
-  onSelectPlanet?: (planet: Planet) => void;
+  apiBaseUrl: string;
+  jobs: AnalysisJobSummary[];
+  selectedJobId: string | null;
+  onSelectJobId: (jobId: string) => void;
+  onNavigateHome?: () => void;
+}
+
+type ChartTab = 'folded' | 'periodogram' | 'detrended' | 'raw' | 'plots';
+
+function fmt(val: any, unit = '', digits = 3): string {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return 'Not available';
+  const n = Number(val);
+  return `${Number.isInteger(n) && digits === 0 ? n : n.toFixed(digits)}${unit}`;
 }
 
 const PlanetAnalysis: React.FC<PlanetAnalysisProps> = ({
-  planets = [],
-  selectedPlanet: externalSelected,
-  onSelectPlanet,
+  apiBaseUrl,
+  jobs = [],
+  selectedJobId,
+  onSelectJobId,
+  onNavigateHome,
 }) => {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [activeTab, setActiveTab] = useState<'overview' | 'science' | 'analysis'>('overview');
   const [searchTerm, setSearchTerm] = useState('');
+  const [runsPage, setRunsPage] = useState(1);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [activeChart, setActiveChart] = useState<ChartTab>('folded');
+  const [jobDetail, setJobDetail] = useState<AnalysisJobDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [mediaMap, setMediaMap] = useState<Record<string, PlanetMedia>>({});
+  const [open3DPlanet, setOpen3DPlanet] = useState<string | null>(null);
+
+  const activeJobId = useMemo(() => {
+    if (selectedJobId && jobs.some((j) => j.job_id === selectedJobId)) {
+      return selectedJobId;
+    }
+    const firstCompleted = jobs.find((j) => j.status === 'COMPLETED');
+    return (firstCompleted || jobs[0])?.job_id || null;
+  }, [selectedJobId, jobs]);
 
   useEffect(() => {
-    if (externalSelected) {
-      const idx = planets.findIndex((p) => p.id === externalSelected.id);
-      if (idx !== -1) setCurrentIndex(idx);
+    setOpen3DPlanet(null);
+    if (!activeJobId) {
+      setJobDetail(null);
+      return;
     }
-  }, [externalSelected, planets]);
-
-  const safeIndex = Math.min(currentIndex, Math.max(0, planets.length - 1));
-  const planet = planets[safeIndex];
-
-  const filteredTargets = useMemo(() => {
-    return planets
-      .map((p, idx) => ({ planet: p, idx }))
-      .filter(({ planet: p }) => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
-  }, [planets, searchTerm]);
-
-  // Phase-folded light curve data tailored to the selected planet's classification & depth
-  const lightCurveData = useMemo(() => {
-    if (!planet) return [];
-    const points = [];
-    const isFP = planet.classification === 'false-positive';
-    const rawDepth = planet.inputData?.koi_depth
-      ? Math.min(0.08, Math.max(0.008, Number(planet.inputData.koi_depth) / 100000))
-      : 0.032;
-
-    for (let i = 0; i <= 80; i++) {
-      const phase = Number((-4 + i * 0.1).toFixed(2));
-      let modelFlux = 1.0;
-
-      if (Math.abs(phase) <= 1.1) {
-        const norm = (phase + 1.1) / 2.2;
-        const dip = Math.sin(norm * Math.PI);
-        modelFlux -= rawDepth * dip;
-        if (isFP) {
-          modelFlux += Math.sin(phase * 9) * 0.008;
+    let cancelled = false;
+    setLoadingDetail(true);
+    setDetailError(null);
+    axios
+      .get(`${apiBaseUrl}/api/lightcurve/jobs/${activeJobId}`, { timeout: 12000 })
+      .then((res) => {
+        if (!cancelled) setJobDetail(res.data?.job || null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDetailError(err.response?.data?.error || err.message || 'Failed to load analysis run.');
+          setJobDetail(null);
         }
-      }
-
-      const jitterA = Math.sin(i * 1.7 + safeIndex) * (isFP ? 0.011 : 0.005);
-      const jitterB = Math.cos(i * 2.3 + safeIndex) * (isFP ? 0.009 : 0.004);
-
-      points.push({
-        phase,
-        model: Number(modelFlux.toFixed(4)),
-        obs1: Number((modelFlux + jitterA).toFixed(4)),
-        obs2: Number((modelFlux + jitterB).toFixed(4)),
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDetail(false);
       });
-    }
-    return points;
-  }, [planet, safeIndex]);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeJobId, apiBaseUrl]);
 
-  if (planets.length === 0 || !planet) {
+  // Lazy-fetch NASA Science media only for confirmed catalog planets on the active run
+  useEffect(() => {
+    const confirmed = jobDetail?.result?.archive?.confirmed_planets || [];
+    confirmed.forEach((pl) => {
+      if (!pl.pl_name || mediaMap[pl.pl_name]) return;
+      axios
+        .get(`${apiBaseUrl}/api/catalog/media/${encodeURIComponent(pl.pl_name)}`, { timeout: 8000 })
+        .then((res) => {
+          if (res.data?.media) {
+            setMediaMap((prev) => ({ ...prev, [pl.pl_name]: res.data.media }));
+          }
+        })
+        .catch(() => {
+          // Non-fatal
+        });
+    });
+  }, [jobDetail, apiBaseUrl]);
+
+  const filteredRuns = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return jobs.filter((j) => {
+      if (!q) return true;
+      return (
+        (j.kepid && String(j.kepid).includes(q)) ||
+        j.target_key.toLowerCase().includes(q) ||
+        (j.hostname && j.hostname.toLowerCase().includes(q)) ||
+        j.job_id.toLowerCase().includes(q)
+      );
+    });
+  }, [jobs, searchTerm]);
+
+  const RUNS_PER_PAGE = 6;
+  const totalRunPages = Math.max(1, Math.ceil(filteredRuns.length / RUNS_PER_PAGE));
+  const safeRunsPage = Math.min(runsPage, totalRunPages);
+  const paginatedRuns = useMemo(() => {
+    const start = (safeRunsPage - 1) * RUNS_PER_PAGE;
+    return filteredRuns.slice(start, start + RUNS_PER_PAGE);
+  }, [filteredRuns, safeRunsPage]);
+
+  useEffect(() => {
+    setRunsPage(1);
+  }, [searchTerm]);
+
+  if (jobs.length === 0) {
     return (
       <div className="min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-6">
-        <div className="text-center max-w-md surface-panel p-8">
-          <div className="w-12 h-12 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--accent)] mx-auto mb-4">
+        <div className="text-center max-w-md surface-panel p-8 space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-[var(--bg-raised)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--accent)] mx-auto">
             <Telescope className="w-6 h-6" strokeWidth={1.5} />
           </div>
-          <h2 className="text-xl font-medium text-[var(--text-primary)] mb-2">
-            No Exoplanets Selected
+          <h2 className="text-xl font-medium text-[var(--text-primary)]">
+            No Saved Analyses Yet
           </h2>
           <p className="text-sm text-[var(--text-secondary)]">
-            Use the Detection workbench to classify stellar telemetry and inspect targets here.
+            Run a star analysis in Search for Planets to inspect real light curves, vetting evidence, and NASA Archive matches here.
           </p>
+          {onNavigateHome && (
+            <button
+              type="button"
+              onClick={onNavigateHome}
+              className="px-4 py-2.5 rounded-lg bg-[#0099FF] hover:bg-[#0EA5E9] text-white text-sm font-medium inline-flex items-center gap-2 transition-colors"
+            >
+              <span>Go to Search for Planets</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
     );
   }
 
-  const getStatusTheme = (classification: Planet['classification']) => {
-    switch (classification) {
-      case 'confirmed':
-        return {
-          icon: CheckCircle2,
-          label: 'Confirmed Exoplanet',
-          shortLabel: 'CONFIRMED',
-          hex: '#10b981',
-          badgeClass:
-            'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.35)] text-[#10b981]',
-          panelClass: 'bg-[rgba(16,185,129,0.06)] border-[rgba(16,185,129,0.3)]',
-          recommendation:
-            'Priority confirmation: transit geometry and photometric profile align with a genuine planetary body. Proceed to atmospheric spectroscopy.',
-          recommendationTag: 'RECOMMENDATION: PRIORITY CHARACTERIZATION',
-          diagnosticSummary:
-            'High-confidence planetary transit signature with consistent periodicity and clean ingress/egress symmetry.',
-          tags: ['Transit Symmetry: High', 'Stellar Jitter: Low', 'Profile: Planetary'],
-        };
-      case 'candidate':
-        return {
-          icon: Activity,
-          label: 'Candidate Exoplanet',
-          shortLabel: 'CANDIDATE',
-          hex: '#f59e0b',
-          badgeClass:
-            'bg-[rgba(245,158,11,0.12)] border-[rgba(245,158,11,0.35)] text-[#f59e0b]',
-          panelClass: 'bg-[rgba(245,158,11,0.06)] border-[rgba(245,158,11,0.3)]',
-          recommendation:
-            'Candidate requires follow-up radial velocity or secondary transit observation to rule out grazing eclipsing binaries.',
-          recommendationTag: 'RECOMMENDATION: SCHEDULE FOLLOW-UP',
-          diagnosticSummary:
-            'Promising transit dip detected, though signal-to-noise or impact parameter warrants secondary verification.',
-          tags: ['Transit Symmetry: Moderate', 'SNR: Review', 'Profile: Candidate'],
-        };
-      case 'false-positive':
-        return {
-          icon: AlertTriangle,
-          label: 'False Positive',
-          shortLabel: 'FALSE POSITIVE',
-          hex: '#ef4444',
-          badgeClass:
-            'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.35)] text-[#ef4444]',
-          panelClass: 'bg-[rgba(239,68,68,0.06)] border-[rgba(239,68,68,0.3)]',
-          recommendation:
-            'Classification as false positive suggests this signal does not represent a planetary transit. Archive for systematics training.',
-          recommendationTag: 'RECOMMENDATION: ARCHIVE AS FALSE POSITIVE',
-          diagnosticSummary:
-            'Signal classified as a false positive. Likely caused by stellar activity, centroid offset, or instrumental artifacts.',
-          tags: ['Stellar Jitter: High', 'Signal-to-Noise: Low', 'Artifact Profile: Non-Planetary'],
-        };
-    }
-  };
-
-  const getPlanetType = (p: Planet) => {
-    if (p.mass > 100) return 'Gas Giant';
-    if (p.mass > 10) return 'Ice Giant';
-    if (p.mass > 2) return 'Super-Earth';
-    return 'Terrestrial';
-  };
-
-  const theme = getStatusTheme(planet.classification);
-  const StatusIcon = theme.icon;
-
-  const impactParam = planet.inputData?.koi_impact
-    ? Number(planet.inputData.koi_impact).toFixed(2)
-    : '0.42';
-  const radiusRatio = planet.inputData?.koi_ror
-    ? Number(planet.inputData.koi_ror).toFixed(3)
-    : (planet.radius * 0.01).toFixed(3);
-  const transitDuration = planet.inputData?.koi_duration
-    ? Number(planet.inputData.koi_duration).toFixed(1)
-    : '3.8';
-
-  const handleSelectTarget = (idx: number) => {
-    setCurrentIndex(idx);
-    setIsDrawerOpen(false);
-    if (onSelectPlanet && planets[idx]) {
-      onSelectPlanet(planets[idx]);
-    }
-  };
+  const res = jobDetail?.result;
+  const assessKey = res?.vetting?.assessment || 'INCONCLUSIVE';
+  const assessMeta = VETTING_DISPLAY[assessKey] || VETTING_DISPLAY.INCONCLUSIVE;
+  const primaryMatch = res?.signal_matches?.[0];
+  const confirmedPlanets = res?.archive?.confirmed_planets || [];
+  const koiObjects = res?.archive?.koi_objects || [];
+  const hasSeries = Boolean(
+    res?.series?.folded_light_curve?.length ||
+      res?.series?.bls_periodogram?.length ||
+      res?.series?.detrended_light_curve?.length ||
+      res?.series?.raw_light_curve?.length
+  );
+  const hasPlots = Boolean(res?.plots && Object.keys(res.plots).length > 0);
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] flex flex-col bg-[#050810]/70">
-      {/* Main 3-Column Workbench */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr_360px] min-h-0 relative">
-        {/* Mobile target drawer backdrop */}
-        {isDrawerOpen && (
-          <div
-            className="fixed inset-0 bg-black/60 z-40 lg:hidden"
-            onClick={() => setIsDrawerOpen(false)}
+    <div className="min-h-[calc(100vh-3.5rem)] flex flex-col lg:flex-row">
+      {/* Mobile Header */}
+      <div className="lg:hidden sticky top-14 z-20 px-4 py-3 border-b border-white/15 bg-white/[0.03] backdrop-blur-xl flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-medium text-[var(--text-primary)] truncate">Target Analysis Explorer</h2>
+          <p className="text-[11px] font-mono text-[var(--text-muted)]">{jobs.length} saved run(s)</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsDrawerOpen((o) => !o)}
+          aria-label="Toggle analysis runs list"
+          className="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 shrink-0"
+        >
+          {isDrawerOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
+          <span>{isDrawerOpen ? 'Close' : 'Runs'}</span>
+        </button>
+      </div>
+
+      {/* Left Sidebar: All Individual Saved Analysis Runs */}
+      <aside
+        className={`${
+          isDrawerOpen ? 'flex' : 'hidden'
+        } lg:flex lg:fixed lg:top-14 lg:bottom-0 lg:left-0 lg:z-20 w-full lg:w-80 shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] backdrop-blur-xl p-5 space-y-4 overflow-y-auto`}
+      >
+        <div>
+          <h2 className="text-base font-medium text-[var(--text-primary)]">Target Analysis Explorer</h2>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Select any individual saved analysis run
+          </p>
+        </div>
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Filter by KIC, star, or job ID..."
+            aria-label="Filter saved runs"
+            className="w-full pl-8 pr-3 py-2 rounded-lg bg-[var(--bg-deep)] border border-[var(--border-hairline)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
           />
+        </div>
+
+        <div className="space-y-2 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+          {paginatedRuns.map((run) => {
+            const isSel = run.job_id === activeJobId;
+            const meta = run.assessment ? VETTING_DISPLAY[run.assessment] : null;
+            return (
+              <button
+                key={run.job_id}
+                type="button"
+                onClick={() => {
+                  onSelectJobId(run.job_id);
+                  setIsDrawerOpen(false);
+                }}
+                className={`w-full text-left p-3 rounded-xl border transition-colors text-xs space-y-1 ${
+                  isSel
+                    ? 'bg-[var(--accent-muted)] border-[rgba(14,165,233,0.5)]'
+                    : 'bg-[var(--bg-deep)] border-[var(--border-hairline)] hover:border-white/25'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-medium text-[var(--text-primary)]">
+                    {run.kepid ? `KIC ${run.kepid}` : run.target_key}
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-[var(--text-primary)]">
+                    {run.status}
+                  </span>
+                </div>
+                {run.hostname && <p className="text-[var(--text-secondary)]">{run.hostname}</p>}
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  {meta ? meta.label : run.stage} · {new Date(run.created_at).toLocaleString()}
+                </p>
+              </button>
+            );
+          })}
+          {filteredRuns.length === 0 && (
+            <p className="text-xs text-[var(--text-muted)] py-3 text-center">
+              No matching runs found.
+            </p>
+          )}
+        </div>
+
+        {totalRunPages > 1 && (
+          <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setRunsPage((p) => Math.max(1, p - 1))}
+              disabled={safeRunsPage <= 1}
+              className="px-2.5 py-1 rounded-lg bg-[var(--bg-deep)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              Previous
+            </button>
+            <span className="font-mono text-[var(--text-muted)] tabular-nums">
+              {safeRunsPage} / {totalRunPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => setRunsPage((p) => Math.min(totalRunPages, p + 1))}
+              disabled={safeRunsPage >= totalRunPages}
+              className="px-2.5 py-1 rounded-lg bg-[var(--bg-deep)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </aside>
+
+      {/* Main Analysis Run Content */}
+      <div className="flex-1 lg:ml-80 p-3.5 sm:p-5 lg:p-8 overflow-y-auto space-y-4 sm:space-y-6 max-w-6xl w-full">
+        {loadingDetail && (
+          <div className="surface-panel p-8 flex items-center justify-center gap-3 text-sm text-[var(--text-secondary)]">
+            <Loader2 className="w-5 h-5 animate-spin text-[var(--accent)]" />
+            <span>Loading persisted analysis run...</span>
+          </div>
         )}
 
-        {/* LEFT PANEL: Target List */}
-        <aside
-          aria-label="Analyzed targets"
-          className={`fixed inset-y-0 left-0 z-50 w-72 lg:w-auto bg-[#070B14] border-r border-[var(--border-hairline)] flex flex-col transform transition-transform duration-300 lg:relative lg:translate-x-0 ${
-            isDrawerOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
-        >
-          <div className="p-4 border-b border-[var(--border-hairline)] space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-[var(--text-secondary)]">
-                Targets ({planets.length})
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsDrawerOpen(false)}
-                aria-label="Close target list"
-                className="lg:hidden p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Filter targets..."
-                className="w-full pl-8 pr-3 py-2 bg-[var(--bg-deep)] border border-[var(--border-hairline)] rounded-lg text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
-              />
-            </div>
+        {detailError && (
+          <div role="alert" className="p-4 rounded-xl bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.3)] text-sm text-[var(--status-false-positive)]">
+            {detailError}
           </div>
+        )}
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-2">
-            {filteredTargets.map(({ planet: p, idx }) => {
-              const t = getStatusTheme(p.classification);
-              const isSelected = idx === safeIndex;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleSelectTarget(idx)}
-                  className={`w-full p-3 rounded-lg border text-left transition-colors ${
-                    isSelected
-                      ? 'bg-[var(--accent-muted)] border-[var(--accent)]'
-                      : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-sm font-medium text-[var(--text-primary)]">{p.name}</span>
-                    <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-                      {idx + 1}/{planets.length}
-                    </span>
-                  </div>
-                  <div className="mb-2">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded border text-[10px] font-mono ${t.badgeClass}`}
-                    >
-                      {t.shortLabel}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-secondary)]">
-                    <span>{getPlanetType(p)}</span>
-                    <span className="tabular-nums">Conf: {(p.detectionConfidence * 100).toFixed(1)}%</span>
-                  </div>
-                </button>
-              );
-            })}
+        {!loadingDetail && jobDetail && jobDetail.status !== 'COMPLETED' && (
+          <div className="surface-panel p-6 space-y-2">
+            <p className="text-xs font-mono text-[var(--text-muted)]">Run ID: {jobDetail.job_id}</p>
+            <h3 className="text-lg font-medium text-[var(--text-primary)]">
+              {jobDetail.kepid ? `KIC ${jobDetail.kepid}` : jobDetail.target_key} — {jobDetail.status}
+            </h3>
+            <p className="text-sm text-[var(--text-secondary)]">
+              Stage: {jobDetail.stage}
+            </p>
+            {jobDetail.error && (
+              <p className="text-xs text-[var(--status-false-positive)]">Error: {jobDetail.error}</p>
+            )}
           </div>
-        </aside>
+        )}
 
-        {/* CENTER PANEL: Transit Geometry Schematic + Phase-Folded Light Curve */}
-        <section aria-label="Transit schematic and light curve" className="p-4 sm:p-6 space-y-5 overflow-y-auto">
-          {/* Breadcrumb & Target Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setIsDrawerOpen(true)}
-                className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs text-[var(--text-primary)]"
-              >
-                <Menu className="w-3.5 h-3.5" />
-                Targets
-              </button>
-              <span className="text-sm text-[var(--text-secondary)]">Analysis Workbench</span>
-              <span className="text-[var(--text-muted)]">›</span>
-              <h1 className="text-sm sm:text-base font-medium text-[var(--text-primary)]">
-                Target: {planet.name}
-              </h1>
-              <span className="px-2 py-0.5 rounded bg-[var(--bg-raised)] border border-[var(--border-hairline)] text-[11px] font-mono text-[var(--text-secondary)]">
-                {getPlanetType(planet)}
-              </span>
-              <span className={`px-2 py-0.5 rounded border text-[11px] font-mono ${theme.badgeClass}`}>
-                {theme.label} · {(planet.detectionConfidence * 100).toFixed(1)}% Confidence
-              </span>
-            </div>
-          </div>
-
-          {/* 1. 2D Vector Transit Geometry Schematic */}
-          <div className="surface-panel p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--text-secondary)]">
-                Transit Geometry &amp; Profile (2D Vector Schematic)
-              </h2>
-              <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
-                Impact b = {impactParam}
-              </span>
-            </div>
-
-            <div className="rounded-xl bg-[#050810] border border-[var(--border-hairline)] p-3 overflow-hidden">
-              <svg
-                viewBox="0 0 640 220"
-                className="w-full h-48 sm:h-56 block"
-                role="img"
-                aria-label={`2D transit geometry schematic for ${planet.name}`}
-              >
-                <defs>
-                  <radialGradient id="host-star-disc" cx="45%" cy="42%" r="55%">
-                    <stop offset="0%" stopColor="#FEF9C3" />
-                    <stop offset="65%" stopColor="#FDE047" />
-                    <stop offset="100%" stopColor="#F59E0B" />
-                  </radialGradient>
-                </defs>
-
-                {/* Subtle grid lines */}
-                <line x1="20" y1="110" x2="620" y2="110" stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" />
-                <line x1="300" y1="16" x2="300" y2="204" stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" />
-
-                {/* Host Star */}
-                <circle cx="300" cy="100" r="64" fill="url(#host-star-disc)" opacity="0.95" />
-                <circle cx="300" cy="100" r="64" fill="none" stroke="rgba(253, 224, 71, 0.35)" strokeWidth="6" />
-
-                {/* Star radius annotation */}
-                <line x1="300" y1="100" x2="345" y2="55" stroke="#38BDF8" strokeWidth="1.2" />
-                <text x="354" y="60" fill="#EEF2F9" fontSize="11" fontFamily="JetBrains Mono, monospace">
-                  Rp / R★ = {radiusRatio}
-                </text>
-
-                {/* Transit Chord Path */}
-                <line x1="110" y1="132" x2="510" y2="132" stroke="#64748B" strokeWidth="1.2" />
-                <polygon points="510,128 518,132 510,136" fill="#9AA7BD" />
-
-                {/* Contact Points T1, T2, T4, T5 */}
-                <circle cx="242" cy="132" r="3" fill="#38BDF8" />
-                <text x="228" y="124" fill="#9AA7BD" fontSize="10" fontFamily="JetBrains Mono, monospace">T1</text>
-
-                <circle cx="256" cy="132" r="3" fill="#38BDF8" />
-                <text x="244" y="148" fill="#9AA7BD" fontSize="10" fontFamily="JetBrains Mono, monospace">T2</text>
-
-                <circle cx="344" cy="132" r="3" fill="#38BDF8" />
-                <text x="350" y="124" fill="#9AA7BD" fontSize="10" fontFamily="JetBrains Mono, monospace">T4</text>
-
-                <circle cx="358" cy="132" r="3" fill="#38BDF8" />
-                <text x="362" y="148" fill="#9AA7BD" fontSize="10" fontFamily="JetBrains Mono, monospace">T5</text>
-
-                {/* Impact parameter bracket */}
-                <line x1="196" y1="100" x2="196" y2="132" stroke="#38BDF8" strokeWidth="1" />
-                <text x="84" y="120" fill="#9AA7BD" fontSize="11" fontFamily="JetBrains Mono, monospace">
-                  Transit Chord: b = {impactParam}
-                </text>
-
-                {/* Transit Duration bracket */}
-                <line x1="242" y1="176" x2="358" y2="176" stroke="#64748B" strokeWidth="1" />
-                <line x1="242" y1="170" x2="242" y2="182" stroke="#64748B" strokeWidth="1" />
-                <line x1="358" y1="170" x2="358" y2="182" stroke="#64748B" strokeWidth="1" />
-                <text x="248" y="196" fill="#9AA7BD" fontSize="11" fontFamily="JetBrains Mono, monospace">
-                  Transit Duration: {transitDuration}h
-                </text>
-
-                {/* Exiting Planet Silhouette */}
-                <circle
-                  cx="438"
-                  cy="132"
-                  r="13"
-                  fill="#0B1221"
-                  stroke={theme.hex}
-                  strokeWidth="1.5"
-                />
-              </svg>
-            </div>
-          </div>
-
-          {/* 2. Phase-Folded Transit Light Curve */}
-          <div className="surface-panel p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <h2 className="text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--text-secondary)]">
-                  Phase-Folded Transit Light Curve (Data Analysis)
-                </h2>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                  Normalized flux vs orbital phase — {planet.name}
-                </p>
-              </div>
-              <span className="text-xs font-mono tabular-nums" style={{ color: theme.hex }}>
-                {(planet.detectionConfidence * 100).toFixed(1)}% {theme.shortLabel}
-              </span>
-            </div>
-
-            <div className="h-64 w-full bg-[#050810] rounded-xl border border-[var(--border-hairline)] p-3">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={lightCurveData} margin={{ top: 10, right: 16, left: 0, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.08)" />
-                  <XAxis
-                    dataKey="phase"
-                    stroke="#64748B"
-                    fontSize={11}
-                    tickLine={false}
-                    tickFormatter={(v) => `${v}h`}
-                  />
-                  <YAxis
-                    stroke="#64748B"
-                    fontSize={11}
-                    tickLine={false}
-                    domain={['dataMin - 0.01', 'dataMax + 0.01']}
-                    tickFormatter={(v) => Number(v).toFixed(3)}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#050810',
-                      borderColor: 'rgba(148, 163, 184, 0.28)',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                      fontFamily: 'JetBrains Mono, monospace',
-                    }}
-                  />
-                  <ReferenceArea
-                    x1={-1.1}
-                    x2={1.1}
-                    fill={theme.hex}
-                    fillOpacity={0.08}
-                    strokeOpacity={0.35}
-                  />
-                  <Scatter dataKey="obs1" fill="rgba(56, 189, 248, 0.55)" isAnimationActive={false} />
-                  <Scatter dataKey="obs2" fill="rgba(248, 113, 113, 0.45)" isAnimationActive={false} />
-                  <Line
-                    type="monotone"
-                    dataKey="model"
-                    stroke={theme.hex}
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </section>
-
-        {/* RIGHT PANEL: Overview / Scientific Data / AI Analysis */}
-        <aside
-          aria-label="Target diagnostics and parameters"
-          className="border-t lg:border-t-0 lg:border-l border-[var(--border-hairline)] bg-[#070B14]/90 flex flex-col"
-        >
-          {/* Tabs */}
-          <div className="grid grid-cols-3 border-b border-[var(--border-hairline)]">
-            {[
-              { id: 'overview' as const, label: 'Overview', icon: Activity },
-              { id: 'science' as const, label: 'Scientific', icon: Zap },
-              { id: 'analysis' as const, label: 'AI Analysis', icon: Wind },
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center justify-center gap-1.5 py-3.5 text-xs font-medium border-b-2 transition-colors ${
-                    isActive
-                      ? 'border-[var(--accent)] text-[var(--text-primary)] bg-[var(--bg-surface)]'
-                      : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-5 space-y-5">
-            {activeTab === 'overview' && (
-              <>
-                {/* Mission Recommendation */}
-                <div className={`p-4 rounded-xl border ${theme.panelClass} space-y-2.5`}>
-                  <div className="flex items-center gap-2">
-                    <StatusIcon className="w-4 h-4" style={{ color: theme.hex }} />
-                    <h3 className="text-sm font-medium" style={{ color: theme.hex }}>
-                      Mission Recommendation
-                    </h3>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    {theme.recommendation}
+        {!loadingDetail && res && (
+          <>
+            {/* A. Target Overview */}
+            <TiltedCard maxTilt={2} className="p-4 sm:p-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                    Target Analysis Explorer · Run {jobDetail.job_id.slice(0, 8)}
                   </p>
-                  <div
-                    className={`inline-block px-2.5 py-1 rounded border text-[10px] font-mono ${theme.badgeClass}`}
-                  >
-                    {theme.recommendationTag}
+                  <h2 className="text-xl sm:text-2xl font-mono font-semibold text-[var(--text-primary)] mt-1 break-words">
+                    {res.kepid ? `KIC ${res.kepid}` : res.target_label}
+                    {res.hostname ? ` (${res.hostname})` : ''}
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                    Source: {res.provenance?.data_source || 'NASA MAST'}
+                    {res.kepmag != null ? ` · Kp ${Number(res.kepmag).toFixed(2)}` : ''}
+                    {' · '}Analyzed {new Date(jobDetail.created_at).toLocaleString()}
+                  </p>
+                </div>
+                <div className={`w-full md:w-auto px-4 py-2.5 rounded-xl border ${assessMeta.bg} shrink-0`}>
+                  <p className="text-[10px] font-mono uppercase opacity-80">ExoNeural Vetting</p>
+                  <p className="text-sm font-semibold">{assessMeta.label}</p>
+                  <p className="text-[10px] font-mono opacity-75">{assessMeta.technical}</p>
+                </div>
+              </div>
+            </TiltedCard>
+
+            {/* B. Real Light Curve & BLS Visualizations (Zero Synthetic Data) */}
+            <TiltedCard maxTilt={2} className="p-4 sm:p-6">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-medium text-[var(--text-primary)]">
+                      Real Light Curve & Transit Visualizations
+                    </h3>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Rendered directly from persisted NASA MAST flux measurements and BLS outputs
+                    </p>
                   </div>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                    {res.detected_signals?.length || 1} detected signal(s)
+                  </span>
                 </div>
 
-                {/* AI Classification Diagnostic */}
-                <div className="surface-card p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-medium text-[var(--text-primary)]">
-                      AI Classification Diagnostic
-                    </h3>
-                    <span className="text-sm font-mono font-semibold tabular-nums" style={{ color: theme.hex }}>
-                      {(planet.detectionConfidence * 100).toFixed(2)}%
-                    </span>
+                {!hasSeries && !hasPlots ? (
+                  <div className="p-5 sm:p-6 rounded-xl bg-[var(--bg-deep)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)]">
+                    Light-curve series and diagnostic plots are not available for this analysis run.
                   </div>
+                ) : (
+                  <>
+                    <div className="flex overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 border-b border-white/10 pb-2">
+                      {(
+                        [
+                          ['folded', 'Phase-Folded Light Curve'],
+                          ['periodogram', 'BLS Periodogram'],
+                          ['detrended', 'Detrended Light Curve'],
+                          ['raw', 'Raw Light Curve'],
+                          ['plots', 'Diagnostic PNGs'],
+                        ] as [ChartTab, string][]
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setActiveChart(key)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                            activeChart === key
+                              ? 'bg-[var(--accent)] text-white'
+                              : 'bg-[var(--bg-deep)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
 
-                  <div className="w-full h-2 bg-[var(--bg-deep)] rounded-full overflow-hidden border border-[var(--border-hairline)]">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${planet.detectionConfidence * 100}%`,
-                        backgroundColor: theme.hex,
-                      }}
-                    />
-                  </div>
+                    {activeChart === 'folded' && (
+                      <div className="h-56 sm:h-72 w-full bg-[var(--bg-deep)] rounded-xl p-2 sm:p-3 border border-[var(--border-hairline)]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <ComposedChart data={res.series?.folded_light_curve || []}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                            <XAxis dataKey="phase" stroke="#94a3b8" fontSize={10} />
+                            <YAxis domain={['auto', 'auto']} stroke="#94a3b8" fontSize={10} width={45} />
+                            <Tooltip contentStyle={{ backgroundColor: '#0b1324', borderColor: '#1e293b', fontSize: 11 }} />
+                            <Scatter dataKey="flux" fill="#64748b" name="Detrended Flux" />
+                            <Line type="stepAfter" dataKey="model" stroke="#ef4444" dot={false} strokeWidth={2} name="BLS Box Model" />
+                          </ComposedChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
 
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    {theme.diagnosticSummary}
-                  </p>
+                    {activeChart === 'periodogram' && (
+                      <div className="h-56 sm:h-72 w-full bg-[var(--bg-deep)] rounded-xl p-2 sm:p-3 border border-[var(--border-hairline)]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={res.series?.bls_periodogram || []}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                            <XAxis dataKey="period" stroke="#94a3b8" fontSize={10} />
+                            <YAxis stroke="#94a3b8" fontSize={10} width={45} />
+                            <Tooltip contentStyle={{ backgroundColor: '#0b1324', borderColor: '#1e293b', fontSize: 11 }} />
+                            <Line type="monotone" dataKey="power" stroke="#0ea5e9" dot={false} strokeWidth={1.5} name="BLS Power" />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
 
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {theme.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2 py-0.5 rounded bg-[var(--bg-deep)] border border-[var(--border-hairline)] text-[10px] font-mono text-[var(--text-secondary)]"
-                      >
-                        {tag}
-                      </span>
+                    {activeChart === 'detrended' && (
+                      <div className="h-56 sm:h-72 w-full bg-[var(--bg-deep)] rounded-xl p-2 sm:p-3 border border-[var(--border-hairline)]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={res.series?.detrended_light_curve || []}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                            <XAxis dataKey="time" stroke="#94a3b8" fontSize={10} />
+                            <YAxis domain={['auto', 'auto']} stroke="#94a3b8" fontSize={10} width={45} />
+                            <Tooltip contentStyle={{ backgroundColor: '#0b1324', borderColor: '#1e293b', fontSize: 11 }} />
+                            <Line type="monotone" dataKey="flux" stroke="#10b981" dot={false} strokeWidth={1.2} name="Detrended Flux" />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+
+                    {activeChart === 'raw' && (
+                      <div className="h-56 sm:h-72 w-full bg-[var(--bg-deep)] rounded-xl p-2 sm:p-3 border border-[var(--border-hairline)]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={res.series?.raw_light_curve || []}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                            <XAxis dataKey="time" stroke="#94a3b8" fontSize={10} />
+                            <YAxis domain={['auto', 'auto']} stroke="#94a3b8" fontSize={10} width={45} />
+                            <Tooltip contentStyle={{ backgroundColor: '#0b1324', borderColor: '#1e293b', fontSize: 11 }} />
+                            <Line type="monotone" dataKey="flux" stroke="#f59e0b" dot={false} strokeWidth={1.2} name="PDCSAP_FLUX" />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+
+                    {activeChart === 'plots' && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+                        {Object.entries(res.plots || {}).map(([key, url]) => (
+                          <div key={key} className="rounded-xl overflow-hidden border border-[var(--border-hairline)] bg-[var(--bg-deep)] p-2.5">
+                            <p className="text-[11px] font-mono text-[var(--text-secondary)] mb-2 truncate">{key}</p>
+                            <img src={`${apiBaseUrl}${url}`} alt={key} className="w-full h-auto rounded-lg" />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </TiltedCard>
+
+            {/* C. Transit Detection Metrics */}
+            <TiltedCard maxTilt={2} className="p-4 sm:p-6">
+              <div className="space-y-3 sm:space-y-4">
+                <h3 className="text-sm sm:text-base font-medium text-[var(--text-primary)]">
+                  Transit Detection Metrics (Measured by ExoNeural)
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 text-xs">
+                  {[
+                    { label: 'Orbital Period', value: fmt(res.detection?.detected_period_days, ' d', 6) },
+                    { label: 'Transit Depth', value: fmt(res.detection?.measured_depth_ppm, ' ppm', 1) },
+                    { label: 'Transit Duration', value: fmt(res.detection?.detected_duration_hours, ' hrs', 3) },
+                    { label: 'Transit Epoch (BKJD)', value: fmt(res.detection?.detected_epoch_bkjd, '', 4) },
+                    { label: 'BLS SDE', value: fmt(res.detection?.sde, '', 2) },
+                    { label: 'BLS SNR', value: fmt(res.detection?.bls_snr, '', 2) },
+                    { label: 'Observed Transits', value: fmt(res.detection?.observed_transits, '', 0) },
+                    { label: 'In-Transit Cadences', value: fmt(res.detection?.in_transit_cadences, '', 0) },
+                    { label: 'Duty Cycle', value: fmt(res.detection?.duty_cycle, '', 5) },
+                    {
+                      label: 'Odd/Even Diff',
+                      value: res.diagnostics?.odd_even?.available
+                        ? `${res.diagnostics.odd_even.event_odd_even_sigma} σ`
+                        : 'Not available',
+                    },
+                  ].map((m) => (
+                    <TiltedCard key={m.label} maxTilt={5} className="p-3 min-w-0">
+                      <span className="block text-[11px] text-[var(--text-muted)] truncate">{m.label}</span>
+                      <span className="text-xs sm:text-sm font-mono font-medium text-[var(--text-primary)] break-words">{m.value}</span>
+                    </TiltedCard>
+                  ))}
+                </div>
+              </div>
+            </TiltedCard>
+
+            {/* D. Vetting Results & E. NASA Archive Matching */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+              <TiltedCard maxTilt={3} className="p-4 sm:p-6 text-xs">
+                <div className="space-y-3">
+                  <h3 className="text-sm sm:text-base font-medium text-[var(--text-primary)] flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-[var(--accent)]" />
+                    Vetting Diagnostics (Phase 5.2)
+                  </h3>
+                  <p className="text-[var(--text-secondary)] leading-relaxed">{res.vetting?.explanation}</p>
+                  <div className="space-y-1.5 pt-1">
+                    {(res.vetting?.supporting_evidence || []).map((s, i) => (
+                      <p key={i} className="text-[var(--status-confirmed)] flex items-start gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" /> <span>{s}</span>
+                      </p>
+                    ))}
+                    {(res.vetting?.contradicting_evidence || []).map((c, i) => (
+                      <p key={i} className="text-[var(--status-false-positive)] flex items-start gap-1.5">
+                        <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> <span>{c}</span>
+                      </p>
+                    ))}
+                    {(res.vetting?.cautions || []).map((w, i) => (
+                      <p key={i} className="text-[var(--status-candidate)] flex items-start gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> <span>{w}</span>
+                      </p>
                     ))}
                   </div>
-                </div>
-
-                {/* Key Parameters 2x2 Grid */}
-                <div>
-                  <h3 className="text-xs font-medium text-[var(--text-secondary)] mb-2.5">
-                    Key Parameters
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="surface-card p-3.5">
-                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-1">
-                        <span>Mass</span>
-                        <Scale className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      </div>
-                      <div className="text-lg font-mono font-medium tabular-nums text-[var(--text-primary)]">
-                        {planet.mass.toFixed(2)}
-                      </div>
-                      <div className="text-[10px] font-mono text-[var(--text-muted)]">Earth Masses (M⊕)</div>
-                    </div>
-
-                    <div className="surface-card p-3.5">
-                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-1">
-                        <span>Radius</span>
-                        <CircleDot className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      </div>
-                      <div className="text-lg font-mono font-medium tabular-nums text-[var(--text-primary)]">
-                        {planet.radius.toFixed(2)}
-                      </div>
-                      <div className="text-[10px] font-mono text-[var(--text-muted)]">Earth Radii (R⊕)</div>
-                    </div>
-
-                    <div className="surface-card p-3.5">
-                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-1">
-                        <span>Orbital Period</span>
-                        <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      </div>
-                      <div className="text-lg font-mono font-medium tabular-nums text-[var(--text-primary)]">
-                        {planet.orbitalPeriod.toFixed(1)}
-                      </div>
-                      <div className="text-[10px] font-mono text-[var(--text-muted)]">Days</div>
-                    </div>
-
-                    <div className="surface-card p-3.5">
-                      <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-1">
-                        <span>Temperature</span>
-                        <Thermometer className="w-3.5 h-3.5 text-[var(--accent)]" />
-                      </div>
-                      <div className="text-lg font-mono font-medium tabular-nums text-[var(--text-primary)]">
-                        {planet.equilibriumTemp.toFixed(0)}
-                      </div>
-                      <div className="text-[10px] font-mono text-[var(--text-muted)]">Kelvin (K)</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Host Star Summary */}
-                <div className="surface-card p-4 space-y-2 text-xs font-mono tabular-nums">
-                  <h3 className="text-xs font-sans font-medium text-[var(--text-primary)] mb-2">
-                    Host Star Parameters
-                  </h3>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Stellar Temp</span>
-                    <span className="text-[var(--text-primary)]">{planet.stellarTemp} K</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Stellar Radius</span>
-                    <span className="text-[var(--text-primary)]">{planet.stellarRadius.toFixed(2)} R☉</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Semi-Major Axis</span>
-                    <span className="text-[var(--text-primary)]">{planet.distance.toFixed(3)} AU</span>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {activeTab === 'science' && (
-              <div className="space-y-3">
-                <h3 className="text-xs font-mono uppercase tracking-[0.14em] text-[var(--text-secondary)]">
-                  Derived Physical &amp; Orbital Metrics
-                </h3>
-                {[
-                  { label: 'Planetary Mass', value: `${planet.mass.toFixed(4)} M⊕`, icon: Activity },
-                  { label: 'Planetary Radius', value: `${planet.radius.toFixed(4)} R⊕`, icon: Globe },
-                  {
-                    label: 'Bulk Density',
-                    value: `${(planet.mass / Math.pow(Math.max(0.1, planet.radius), 3)).toFixed(2)} g/cm³`,
-                    icon: Zap,
-                  },
-                  {
-                    label: 'Surface Gravity',
-                    value: `${(planet.mass / Math.pow(Math.max(0.1, planet.radius), 2)).toFixed(2)} g`,
-                    icon: Activity,
-                  },
-                  { label: 'Orbital Period', value: `${planet.orbitalPeriod.toFixed(2)} days`, icon: Wind },
-                  { label: 'Semi-Major Axis', value: `${planet.distance.toFixed(4)} AU`, icon: Globe },
-                  {
-                    label: 'Equilibrium Temp',
-                    value: `${planet.equilibriumTemp.toFixed(1)} K (${(planet.equilibriumTemp - 273.15).toFixed(1)} °C)`,
-                    icon: Thermometer,
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.label}
-                      className="surface-card px-4 py-3 flex items-center justify-between text-xs"
-                    >
-                      <span className="flex items-center gap-2 text-[var(--text-secondary)]">
-                        <Icon className="w-3.5 h-3.5 text-[var(--accent)]" />
-                        {item.label}
+                  <div className="pt-2 border-t border-white/10 text-[var(--text-secondary)] space-y-1">
+                    <p>
+                      Secondary Eclipse:{' '}
+                      <span className="font-mono text-[var(--text-primary)]">
+                        {res.diagnostics?.secondary_eclipse?.available
+                          ? `SNR ${res.diagnostics.secondary_eclipse.secondary_snr} (${res.vetting?.secondary_interpretation})`
+                          : 'Not available'}
                       </span>
-                      <span className="font-mono tabular-nums text-[var(--text-primary)] font-medium">
-                        {item.value}
+                    </p>
+                    <p>
+                      2D TPF Centroid:{' '}
+                      <span className="font-mono text-[var(--text-primary)]">
+                        {res.diagnostics?.tpf_2d?.available
+                          ? `${res.diagnostics.tpf_2d.tpf_shift_px} ± ${res.diagnostics.tpf_2d.tpf_uncertainty_px} px (${res.diagnostics.tpf_2d.tpf_shift_sigma} σ)`
+                          : `Not available (${res.diagnostics?.tpf_2d?.reason || 'No TPF'})`}
                       </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {activeTab === 'analysis' && (
-              <div className="space-y-4">
-                <div className={`p-4 rounded-xl border ${theme.panelClass} space-y-2`}>
-                  <h3 className="text-xs font-medium flex items-center gap-2" style={{ color: theme.hex }}>
-                    <TrendingUp className="w-4 h-4" />
-                    Detection Confidence Analysis
-                  </h3>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    {planet.classification === 'confirmed'
-                      ? `ExoNeural classified ${planet.name} as a Confirmed Exoplanet with ${(planet.detectionConfidence * 100).toFixed(1)}% confidence. Transit depth, duration, and stellar parameters strongly support a planetary origin.`
-                      : planet.classification === 'candidate'
-                      ? `${planet.name} is classified as a Candidate Exoplanet (${(planet.detectionConfidence * 100).toFixed(1)}% confidence). Additional radial velocity or secondary transit observations are recommended.`
-                      : `This signal is classified as a False Positive (${(planet.detectionConfidence * 100).toFixed(1)}% confidence), indicating stellar variability, centroid offset, or instrumental systematics.`}
-                  </p>
+                    </p>
+                  </div>
                 </div>
+              </TiltedCard>
 
-                <div className="surface-card p-4 space-y-3">
-                  <h4 className="text-xs font-medium text-[var(--text-primary)]">Key Findings</h4>
-                  {[
-                    {
-                      icon: Activity,
-                      title: 'Signal Characteristics',
-                      text:
-                        planet.classification === 'confirmed'
-                          ? 'Transit depth, duration, and periodicity align with planetary transit geometry.'
-                          : planet.classification === 'candidate'
-                          ? 'Transit profile shows planetary traits requiring secondary verification.'
-                          : 'Signal characteristics diverge from expected planetary transit geometry.',
-                    },
-                    {
-                      icon: Wind,
-                      title: 'Stellar Context',
-                      text: `Host star Teff of ${planet.stellarTemp} K and radius ${planet.stellarRadius.toFixed(2)} R☉ anchor the transit depth ratio.`,
-                    },
-                    {
-                      icon: Droplet,
-                      title: 'Physical Plausibility',
-                      text: `Estimated mass (${planet.mass.toFixed(2)} M⊕) and radius (${planet.radius.toFixed(2)} R⊕).`,
-                    },
-                  ].map((finding) => {
-                    const Icon = finding.icon;
-                    return (
-                      <div key={finding.title} className="flex items-start gap-2.5 text-xs">
-                        <Icon className="w-4 h-4 text-[var(--accent)] mt-0.5 shrink-0" />
-                        <div>
-                          <p className="font-medium text-[var(--text-primary)]">{finding.title}</p>
-                          <p className="text-[var(--text-secondary)] leading-relaxed mt-0.5">
-                            {finding.text}
-                          </p>
+              <TiltedCard maxTilt={3} className="p-4 sm:p-6 text-xs">
+                <div className="space-y-3">
+                  <h3 className="text-sm sm:text-base font-medium text-[var(--text-primary)] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+                    NASA Exoplanet Archive Matching
+                  </h3>
+                  {primaryMatch ? (
+                    <div className="space-y-2 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+                      <p className="font-mono text-sm text-[var(--text-primary)] break-words">{primaryMatch.outcome}</p>
+                      <p className="text-[var(--text-secondary)] leading-relaxed">{primaryMatch.explanation}</p>
+                      {primaryMatch.outcome === 'NO_KNOWN_MATCH' && (
+                        <p className="p-2.5 rounded-lg bg-[rgba(14,165,233,0.08)] border border-[rgba(14,165,233,0.3)] text-[var(--accent-hover)]">
+                          Unconfirmed Signal Candidate: No matching object found in the current archive search. Additional observations are required.
+                        </p>
+                      )}
+                      {primaryMatch.matched_object_id && (
+                        <p className="text-[var(--text-secondary)]">
+                          Catalog Object: <span className="font-mono text-[var(--text-primary)]">{primaryMatch.matched_object_id}</span>
+                          {' · '}Official Disposition:{' '}
+                          <span className="font-medium text-[var(--text-primary)]">{primaryMatch.disposition_label}</span>
+                        </p>
+                      )}
+                      <p className="text-[var(--text-secondary)]">
+                        Period Diff: <span className="font-mono text-[var(--text-primary)]">{fmt(primaryMatch.period_diff_days, ' d', 6)}</span>
+                        {' · '}Epoch Diff: <span className="font-mono text-[var(--text-primary)]">{fmt(primaryMatch.epoch_diff_days, ' d', 4)}</span>
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-[var(--text-secondary)]">No archive matching record for this run.</p>
+                  )}
+
+                  {koiObjects.length > 0 && (
+                    <div className="pt-2 border-t border-white/10 space-y-1.5">
+                      <p className="font-medium text-[var(--text-primary)]">Cataloged KOIs ({koiObjects.length})</p>
+                      {koiObjects.map((k) => (
+                        <div key={k.kepoi_name} className="flex flex-wrap items-center justify-between gap-2 text-[var(--text-secondary)]">
+                          <span className="font-mono">{k.kepoi_name} {k.kepler_name ? `(${k.kepler_name})` : ''}</span>
+                          <span className="px-2 py-0.5 rounded bg-white/10 text-[var(--text-primary)]">{k.disposition_label}</span>
                         </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </TiltedCard>
+            </div>
+
+            {/* F. Confirmed NASA Catalog Physical Parameters & Official Media (Only if confirmed planet exists) */}
+            {confirmedPlanets.length > 0 && (
+              <TiltedCard maxTilt={2} className="p-4 sm:p-6">
+                <div className="space-y-4 sm:space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm sm:text-base font-medium text-[var(--text-primary)] flex items-center gap-2">
+                        <Globe className="w-4 h-4 text-[var(--status-confirmed)]" />
+                        NASA Exoplanet Catalog — Confirmed Planet Data & Media
+                      </h3>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Physical properties from NASA Exoplanet Archive (pscomppars); visuals from NASA Science Exoplanet Catalog
+                      </p>
+                    </div>
+                  </div>
+
+                  {confirmedPlanets.map((pl) => {
+                    const media = mediaMap[pl.pl_name];
+                    const is3DOpen = open3DPlanet === pl.pl_name;
+                    return (
+                      <div key={pl.pl_name} className="p-3.5 sm:p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-base sm:text-lg font-medium text-[var(--status-confirmed)]">{pl.pl_name}</h4>
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            {media?.catalogDetailUrl && (
+                              <a
+                                href={media.catalogDetailUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/15 text-[var(--text-primary)] inline-flex items-center gap-1"
+                              >
+                                <span>NASA Catalog Page</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                            {media?.threeDUrl && (
+                              <a
+                                href={media.threeDUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2.5 py-1 rounded bg-[#0099FF]/20 hover:bg-[#0099FF]/30 text-[var(--accent-hover)] inline-flex items-center gap-1"
+                              >
+                                <span>Explore in NASA 3D</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                          {/* NASA Official Image */}
+                          <div className="space-y-2 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+                            {media?.imageUrl ? (
+                              <>
+                                <img
+                                  src={media.imageUrl}
+                                  alt={`${pl.pl_name} (${media.imageType || "Artist's Concept"})`}
+                                  className="w-full h-40 sm:h-44 object-cover rounded-xl border border-white/10"
+                                />
+                                <p className="text-[11px] text-[var(--text-muted)]">
+                                  {media.imageType || "Artist's Concept"} · {media.imageSource}
+                                </p>
+                              </>
+                            ) : (
+                              <div className="h-40 sm:h-44 rounded-xl border border-white/10 bg-black/25 flex items-center justify-center text-xs text-[var(--text-muted)] p-4 text-center">
+                                Official NASA image not available for {pl.pl_name}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Physical Parameters (Strictly from pscomppars, never fabricated) */}
+                          <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 text-xs">
+                            {[
+                              { label: 'Planet Radius', value: fmt(pl.pl_rade, ' R⊕', 2) },
+                              { label: 'Planet Mass', value: fmt(pl.pl_bmasse, ' M⊕', 1) },
+                              { label: 'Orbital Period', value: fmt(pl.pl_orbper, ' d', 4) },
+                              { label: 'Equilibrium Temp.', value: fmt(pl.pl_eqt, ' K', 0) },
+                              { label: 'System Distance', value: fmt(pl.sy_dist, ' pc', 1) },
+                              { label: 'Discovery Year', value: fmt(pl.disc_year, '', 0) },
+                            ].map((p) => (
+                              <TiltedCard key={p.label} maxTilt={5} className="p-3 min-w-0">
+                                <span className="block text-[11px] text-[var(--text-muted)] truncate">{p.label}</span>
+                                <span className="text-xs sm:text-sm font-mono text-[var(--text-primary)]">{p.value}</span>
+                              </TiltedCard>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Lazy-Loaded Interactive NASA Eyes 3D Embed */}
+                        {media?.threeDEmbedUrl && (
+                          <div className="pt-2 border-t border-white/10 space-y-3">
+                            <button
+                              type="button"
+                              onClick={() => setOpen3DPlanet(is3DOpen ? null : pl.pl_name)}
+                              className="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-2"
+                            >
+                              <Box className="w-4 h-4 text-[var(--accent)]" />
+                              <span>{is3DOpen ? 'Hide Interactive NASA Eyes 3D' : 'Open Interactive NASA Eyes 3D'}</span>
+                            </button>
+                            {is3DOpen && (
+                              <div className="rounded-xl overflow-hidden border border-white/15 h-60 sm:h-80 bg-black">
+                                <iframe
+                                  src={media.threeDEmbedUrl}
+                                  title={`NASA Eyes 3D — ${pl.pl_name}`}
+                                  className="w-full h-full border-0"
+                                  loading="lazy"
+                                  allowFullScreen
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              </TiltedCard>
             )}
-          </div>
-        </aside>
-      </div>
-
-      {/* Bottom Telemetry Status Bar */}
-      <div className="border-t border-[var(--border-hairline)] bg-[#050810] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)]">
-        <span className="tabular-nums">
-          Target: {safeIndex + 1} of {planets.length} selected · {planet.name}
-        </span>
-        <span>DATA SOURCE: NASA EXOPLANET ARCHIVE · ANALYSIS WORKBENCH</span>
+          </>
+        )}
       </div>
     </div>
   );

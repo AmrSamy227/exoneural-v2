@@ -1,0 +1,693 @@
+{
+  "total_runtime_s": 4.092,
+  "targets": [
+    {
+      "kepid": 11446443,
+      "target_label": "Kepler-1 b",
+      "reference_disposition": "CONFIRMED",
+      "odd_even": {
+        "available": true,
+        "n_odd_cadences": 21,
+        "n_even_cadences": 21,
+        "odd_depth_ppm": 12637.69,
+        "even_depth_ppm": 12437.38,
+        "depth_diff_ppm": 200.31,
+        "uncertainty_ppm": 27.21,
+        "odd_even_sigma": 7.36
+      },
+      "secondary_eclipse": {
+        "available": true,
+        "best_secondary_phase": 0.625,
+        "n_secondary_cadences": 40,
+        "secondary_depth_ppm": 33.05,
+        "secondary_uncertainty_ppm": 13.61,
+        "secondary_snr": 2.43,
+        "secondary_to_primary_ratio": 0.0026
+      },
+      "transit_shape": {
+        "duration_hours": 1.2,
+        "full_depth_ppm": 12571.38,
+        "inner_depth_ppm": 13749.98,
+        "outer_depth_ppm": 10699.01,
+        "v_shape_ratio": 1.285,
+        "shape_class": "U-shaped",
+        "asymmetry_ratio": 0.022,
+        "oot_scatter_ppm": 88.16
+      },
+      "pixel_centroid": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": -0.000129,
+        "dy_px": 0.000221,
+        "centroid_shift_px": 0.000256,
+        "centroid_shift_sigma": 4.18,
+        "in_transit_samples": 42,
+        "oot_samples": 1765
+      },
+      "signal_consistency": {
+        "available": true,
+        "n_transits_measured": 17,
+        "median_transit_depth_ppm": 12676.4,
+        "depth_iqr_ppm": 1878.6,
+        "depth_cv": 0.068,
+        "positive_depth_fraction": 1.0,
+        "sde": 20.896,
+        "bls_snr": 172.79,
+        "per_transit_depths_ppm": [
+          9318.48,
+          11563.23,
+          13079.95,
+          13336.44,
+          13256.42,
+          13003.73,
+          11284.41,
+          10475.5,
+          9476.31,
+          10484.98,
+          12676.4,
+          12958.58,
+          13163.01,
+          13257.89,
+          13246.63,
+          12353.62,
+          11395.83
+        ]
+      },
+      "vetting_assessment": {
+        "assessment": "POSSIBLE_ECLIPSING_BINARY",
+        "confidence": 0.85,
+        "eb_flag_count": 2,
+        "artifact_flag_count": 0,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=20.90, SNR=172.8)",
+          "Consistent positive dips across 17 transits (100%)",
+          "No significant secondary eclipse (SNR=2.4)",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.28)"
+        ],
+        "contradicting_evidence": [
+          "Significant odd/even depth difference (7.36 sigma: odd=12638 vs even=12437 ppm)",
+          "In-transit centroid shift detected (0.00026 px, 4.2 sigma)"
+        ],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Signal exhibits eclipsing-binary or blend indicators (secondary eclipse, odd/even asymmetry, V-shape, or centroid shift)."
+      }
+    },
+    {
+      "kepid": 10666592,
+      "target_label": "Kepler-2 b",
+      "reference_disposition": "CONFIRMED",
+      "odd_even": {
+        "available": true,
+        "n_odd_cadences": 57,
+        "n_even_cadences": 65,
+        "odd_depth_ppm": 6222.62,
+        "even_depth_ppm": 6165.64,
+        "depth_diff_ppm": 56.98,
+        "uncertainty_ppm": 22.7,
+        "odd_even_sigma": 2.51
+      },
+      "secondary_eclipse": {
+        "available": true,
+        "best_secondary_phase": 0.5,
+        "n_secondary_cadences": 131,
+        "secondary_depth_ppm": 111.04,
+        "secondary_uncertainty_ppm": 9.22,
+        "secondary_snr": 12.04,
+        "secondary_to_primary_ratio": 0.0179
+      },
+      "transit_shape": {
+        "duration_hours": 3.52,
+        "full_depth_ppm": 6196.34,
+        "inner_depth_ppm": 6482.82,
+        "outer_depth_ppm": 5657.86,
+        "v_shape_ratio": 1.146,
+        "shape_class": "U-shaped",
+        "asymmetry_ratio": 0.0,
+        "oot_scatter_ppm": 125.09
+      },
+      "pixel_centroid": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": 6.2e-05,
+        "dy_px": -0.0006,
+        "centroid_shift_px": 0.000603,
+        "centroid_shift_sigma": 19.3,
+        "in_transit_samples": 122,
+        "oot_samples": 1636
+      },
+      "signal_consistency": {
+        "available": true,
+        "n_transits_measured": 19,
+        "median_transit_depth_ppm": 6163.62,
+        "depth_iqr_ppm": 108.71,
+        "depth_cv": 0.014,
+        "positive_depth_fraction": 1.0,
+        "sde": 16.084,
+        "bls_snr": 329.22,
+        "per_transit_depths_ppm": [
+          6144.25,
+          6196.7,
+          6220.99,
+          6477.44,
+          4835.4,
+          6224.0,
+          5994.03,
+          6375.85,
+          6216.37,
+          6131.91,
+          6343.72,
+          6114.25,
+          6208.73,
+          6163.62,
+          6366.27,
+          6033.28,
+          6134.13,
+          6098.26,
+          6113.32
+        ]
+      },
+      "vetting_assessment": {
+        "assessment": "POSSIBLE_ECLIPSING_BINARY",
+        "confidence": 0.7,
+        "eb_flag_count": 1,
+        "artifact_flag_count": 0,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=16.08, SNR=329.2)",
+          "Consistent positive dips across 19 transits (100%)",
+          "Odd/even depths consistent (2.51 sigma)",
+          "No significant secondary eclipse (SNR=12.0)",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.15)"
+        ],
+        "contradicting_evidence": [
+          "In-transit centroid shift detected (0.00060 px, 19.3 sigma)"
+        ],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Signal exhibits eclipsing-binary or blend indicators (secondary eclipse, odd/even asymmetry, V-shape, or centroid shift)."
+      }
+    },
+    {
+      "kepid": 6922244,
+      "target_label": "Kepler-8 b",
+      "reference_disposition": "CONFIRMED",
+      "odd_even": {
+        "available": true,
+        "n_odd_cadences": 25,
+        "n_even_cadences": 30,
+        "odd_depth_ppm": 8659.86,
+        "even_depth_ppm": 8521.65,
+        "depth_diff_ppm": 138.21,
+        "uncertainty_ppm": 56.06,
+        "odd_even_sigma": 2.47
+      },
+      "secondary_eclipse": {
+        "available": true,
+        "best_secondary_phase": 0.375,
+        "n_secondary_cadences": 60,
+        "secondary_depth_ppm": 81.9,
+        "secondary_uncertainty_ppm": 26.68,
+        "secondary_snr": 3.07,
+        "secondary_to_primary_ratio": 0.0096
+      },
+      "transit_shape": {
+        "duration_hours": 2.48,
+        "full_depth_ppm": 8534.29,
+        "inner_depth_ppm": 8859.64,
+        "outer_depth_ppm": 7776.07,
+        "v_shape_ratio": 1.139,
+        "shape_class": "U-shaped",
+        "asymmetry_ratio": 0.005,
+        "oot_scatter_ppm": 207.0
+      },
+      "pixel_centroid": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": 2.4e-05,
+        "dy_px": -4.3e-05,
+        "centroid_shift_px": 4.9e-05,
+        "centroid_shift_sigma": 0.65,
+        "in_transit_samples": 55,
+        "oot_samples": 1798
+      },
+      "signal_consistency": {
+        "available": true,
+        "n_transits_measured": 11,
+        "median_transit_depth_ppm": 8614.46,
+        "depth_iqr_ppm": 216.67,
+        "depth_cv": 0.018,
+        "positive_depth_fraction": 1.0,
+        "sde": 19.932,
+        "bls_snr": 169.66,
+        "per_transit_depths_ppm": [
+          8507.62,
+          8883.1,
+          8009.93,
+          8513.23,
+          8685.0,
+          8811.79,
+          8701.25,
+          8659.86,
+          8614.46,
+          8445.28,
+          8335.4
+        ]
+      },
+      "vetting_assessment": {
+        "assessment": "PLANETARY_TRANSIT_LIKE",
+        "confidence": 0.85,
+        "eb_flag_count": 0,
+        "artifact_flag_count": 0,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=19.93, SNR=169.7)",
+          "Consistent positive dips across 11 transits (100%)",
+          "Odd/even depths consistent (2.47 sigma)",
+          "No significant secondary eclipse (SNR=3.1)",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.14)",
+          "No significant centroid shift (0.7 sigma)"
+        ],
+        "contradicting_evidence": [],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Periodic dip is consistent across transits with no significant secondary eclipse, odd/even asymmetry, or centroid shift."
+      }
+    },
+    {
+      "kepid": 10526549,
+      "target_label": "Kepler-660 b",
+      "reference_disposition": "CONFIRMED",
+      "odd_even": {
+        "available": true,
+        "n_odd_cadences": 25,
+        "n_even_cadences": 35,
+        "odd_depth_ppm": 1154.38,
+        "even_depth_ppm": 1141.8,
+        "depth_diff_ppm": 12.58,
+        "uncertainty_ppm": 96.7,
+        "odd_even_sigma": 0.13
+      },
+      "secondary_eclipse": {
+        "available": true,
+        "best_secondary_phase": 0.395,
+        "n_secondary_cadences": 54,
+        "secondary_depth_ppm": 162.0,
+        "secondary_uncertainty_ppm": 50.35,
+        "secondary_snr": 3.22,
+        "secondary_to_primary_ratio": 0.1418
+      },
+      "transit_shape": {
+        "duration_hours": 2.48,
+        "full_depth_ppm": 1142.23,
+        "inner_depth_ppm": 1193.66,
+        "outer_depth_ppm": 1126.75,
+        "v_shape_ratio": 1.059,
+        "shape_class": "U-shaped",
+        "asymmetry_ratio": 0.139,
+        "oot_scatter_ppm": 369.27
+      },
+      "pixel_centroid": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": 4.7e-05,
+        "dy_px": 1.3e-05,
+        "centroid_shift_px": 4.9e-05,
+        "centroid_shift_sigma": 0.32,
+        "in_transit_samples": 60,
+        "oot_samples": 5161
+      },
+      "signal_consistency": {
+        "available": true,
+        "n_transits_measured": 12,
+        "median_transit_depth_ppm": 1185.35,
+        "depth_iqr_ppm": 291.71,
+        "depth_cv": 0.187,
+        "positive_depth_fraction": 1.0,
+        "sde": 42.236,
+        "bls_snr": 23.6,
+        "per_transit_depths_ppm": [
+          1037.17,
+          1007.25,
+          1262.35,
+          1142.66,
+          1520.58,
+          919.9,
+          808.46,
+          1248.44,
+          1336.77,
+          1228.03,
+          634.01,
+          1321.42
+        ]
+      },
+      "vetting_assessment": {
+        "assessment": "PLANETARY_TRANSIT_LIKE",
+        "confidence": 0.85,
+        "eb_flag_count": 0,
+        "artifact_flag_count": 0,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=42.24, SNR=23.6)",
+          "Consistent positive dips across 12 transits (100%)",
+          "Odd/even depths consistent (0.13 sigma)",
+          "No significant secondary eclipse (SNR=3.2)",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.06)",
+          "No significant centroid shift (0.3 sigma)"
+        ],
+        "contradicting_evidence": [],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Periodic dip is consistent across transits with no significant secondary eclipse, odd/even asymmetry, or centroid shift."
+      }
+    },
+    {
+      "kepid": 8552202,
+      "target_label": "K00914.01 (Cand)",
+      "reference_disposition": "CANDIDATE",
+      "odd_even": {
+        "available": true,
+        "n_odd_cadences": 50,
+        "n_even_cadences": 36,
+        "odd_depth_ppm": 513.17,
+        "even_depth_ppm": 611.94,
+        "depth_diff_ppm": 98.77,
+        "uncertainty_ppm": 116.04,
+        "odd_even_sigma": 0.85
+      },
+      "secondary_eclipse": {
+        "available": true,
+        "best_secondary_phase": 0.35,
+        "n_secondary_cadences": 82,
+        "secondary_depth_ppm": 198.31,
+        "secondary_uncertainty_ppm": 58.68,
+        "secondary_snr": 3.38,
+        "secondary_to_primary_ratio": 0.3473
+      },
+      "transit_shape": {
+        "duration_hours": 2.48,
+        "full_depth_ppm": 570.94,
+        "inner_depth_ppm": 600.89,
+        "outer_depth_ppm": 552.12,
+        "v_shape_ratio": 1.088,
+        "shape_class": "U-shaped",
+        "asymmetry_ratio": 0.052,
+        "oot_scatter_ppm": 530.86
+      },
+      "pixel_centroid": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": -8e-05,
+        "dy_px": 1.3e-05,
+        "centroid_shift_px": 8.1e-05,
+        "centroid_shift_sigma": 0.66,
+        "in_transit_samples": 88,
+        "oot_samples": 3070
+      },
+      "signal_consistency": {
+        "available": true,
+        "n_transits_measured": 19,
+        "median_transit_depth_ppm": 571.71,
+        "depth_iqr_ppm": 339.44,
+        "depth_cv": 0.436,
+        "positive_depth_fraction": 0.947,
+        "sde": 12.635,
+        "bls_snr": 8.61,
+        "per_transit_depths_ppm": [
+          1339.13,
+          403.59,
+          903.79,
+          738.82,
+          455.19,
+          800.53,
+          146.27,
+          32.49,
+          778.46,
+          571.71,
+          434.82,
+          441.39,
+          685.42,
+          870.91,
+          -42.31,
+          712.09,
+          17.03,
+          553.38,
+          616.41
+        ]
+      },
+      "vetting_assessment": {
+        "assessment": "PLANETARY_TRANSIT_LIKE",
+        "confidence": 0.85,
+        "eb_flag_count": 0,
+        "artifact_flag_count": 0,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=12.63, SNR=8.6)",
+          "Consistent positive dips across 19 transits (95%)",
+          "Odd/even depths consistent (0.85 sigma)",
+          "No significant secondary eclipse (SNR=3.4)",
+          "U-shaped/flat-bottomed profile (inner/outer ratio=1.09)",
+          "No significant centroid shift (0.7 sigma)"
+        ],
+        "contradicting_evidence": [],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Periodic dip is consistent across transits with no significant secondary eclipse, odd/even asymmetry, or centroid shift."
+      }
+    },
+    {
+      "kepid": 10419211,
+      "target_label": "K00742.01 (FP-EB)",
+      "reference_disposition": "FALSE POSITIVE",
+      "odd_even": {
+        "available": true,
+        "n_odd_cadences": 24,
+        "n_even_cadences": 24,
+        "odd_depth_ppm": 14451.44,
+        "even_depth_ppm": 14499.56,
+        "depth_diff_ppm": 48.12,
+        "uncertainty_ppm": 135.12,
+        "odd_even_sigma": 0.36
+      },
+      "secondary_eclipse": {
+        "available": true,
+        "best_secondary_phase": 0.56,
+        "n_secondary_cadences": 47,
+        "secondary_depth_ppm": 637.9,
+        "secondary_uncertainty_ppm": 67.6,
+        "secondary_snr": 9.44,
+        "secondary_to_primary_ratio": 0.0441
+      },
+      "transit_shape": {
+        "duration_hours": 2.48,
+        "full_depth_ppm": 14451.44,
+        "inner_depth_ppm": 16836.41,
+        "outer_depth_ppm": 10914.67,
+        "v_shape_ratio": 1.543,
+        "shape_class": "V-shaped",
+        "asymmetry_ratio": 0.048,
+        "oot_scatter_ppm": 468.06
+      },
+      "pixel_centroid": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": 0.000108,
+        "dy_px": 3e-06,
+        "centroid_shift_px": 0.000108,
+        "centroid_shift_sigma": 0.59,
+        "in_transit_samples": 48,
+        "oot_samples": 5162
+      },
+      "signal_consistency": {
+        "available": true,
+        "n_transits_measured": 10,
+        "median_transit_depth_ppm": 14166.04,
+        "depth_iqr_ppm": 1489.54,
+        "depth_cv": 0.067,
+        "positive_depth_fraction": 1.0,
+        "sde": 50.739,
+        "bls_snr": 184.54,
+        "per_transit_depths_ppm": [
+          14054.39,
+          15284.43,
+          14149.46,
+          13580.26,
+          13641.04,
+          15795.75,
+          15793.86,
+          15082.37,
+          14182.62,
+          13471.95
+        ]
+      },
+      "vetting_assessment": {
+        "assessment": "POSSIBLE_ECLIPSING_BINARY",
+        "confidence": 0.7,
+        "eb_flag_count": 1,
+        "artifact_flag_count": 0,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=50.74, SNR=184.5)",
+          "Consistent positive dips across 10 transits (100%)",
+          "Odd/even depths consistent (0.36 sigma)",
+          "No significant secondary eclipse (SNR=9.4)",
+          "No significant centroid shift (0.6 sigma)"
+        ],
+        "contradicting_evidence": [
+          "V-shaped grazing profile (inner/outer ratio=1.54)"
+        ],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Signal exhibits eclipsing-binary or blend indicators (secondary eclipse, odd/even asymmetry, V-shape, or centroid shift)."
+      }
+    },
+    {
+      "kepid": 3554600,
+      "target_label": "K00803.01 (FP-NT)",
+      "reference_disposition": "FALSE POSITIVE",
+      "odd_even": {
+        "available": true,
+        "n_odd_cadences": 126,
+        "n_even_cadences": 114,
+        "odd_depth_ppm": 389.06,
+        "even_depth_ppm": 363.27,
+        "depth_diff_ppm": 25.79,
+        "uncertainty_ppm": 81.19,
+        "odd_even_sigma": 0.32
+      },
+      "secondary_eclipse": {
+        "available": true,
+        "best_secondary_phase": 0.605,
+        "n_secondary_cadences": 251,
+        "secondary_depth_ppm": 370.07,
+        "secondary_uncertainty_ppm": 39.35,
+        "secondary_snr": 9.4,
+        "secondary_to_primary_ratio": 0.9878
+      },
+      "transit_shape": {
+        "duration_hours": 6.0,
+        "full_depth_ppm": 374.65,
+        "inner_depth_ppm": 456.84,
+        "outer_depth_ppm": 285.35,
+        "v_shape_ratio": 1.601,
+        "shape_class": "V-shaped",
+        "asymmetry_ratio": 0.091,
+        "oot_scatter_ppm": 628.11
+      },
+      "pixel_centroid": {
+        "available": true,
+        "source": "Kepler _llc.fits MOM_CENTR1/MOM_CENTR2 (1D flux-weighted centroid)",
+        "dx_px": -0.002947,
+        "dy_px": 0.000638,
+        "centroid_shift_px": 0.003015,
+        "centroid_shift_sigma": 32.32,
+        "in_transit_samples": 240,
+        "oot_samples": 6828
+      },
+      "signal_consistency": {
+        "available": true,
+        "n_transits_measured": 22,
+        "median_transit_depth_ppm": 396.6,
+        "depth_iqr_ppm": 367.83,
+        "depth_cv": 0.597,
+        "positive_depth_fraction": 0.909,
+        "sde": 12.05,
+        "bls_snr": 8.61,
+        "per_transit_depths_ppm": [
+          539.5,
+          698.95,
+          518.43,
+          700.25,
+          442.2,
+          815.93,
+          -39.02,
+          269.31,
+          411.08,
+          457.31,
+          727.13,
+          424.76,
+          222.88,
+          134.12,
+          315.15,
+          95.85,
+          147.57,
+          382.12,
+          25.62,
+          -78.83,
+          357.58,
+          542.33
+        ]
+      },
+      "vetting_assessment": {
+        "assessment": "POSSIBLE_ECLIPSING_BINARY",
+        "confidence": 0.95,
+        "eb_flag_count": 3,
+        "artifact_flag_count": 0,
+        "supporting_evidence": [
+          "Strong periodic BLS signal (SDE=12.05, SNR=8.6)",
+          "Consistent positive dips across 22 transits (91%)",
+          "Odd/even depths consistent (0.32 sigma)"
+        ],
+        "contradicting_evidence": [
+          "Significant secondary eclipse near phase 0.60 (SNR=9.4, depth ratio=0.988)",
+          "V-shaped grazing profile (inner/outer ratio=1.60)",
+          "In-transit centroid shift detected (0.00301 px, 32.3 sigma)"
+        ],
+        "available_diagnostics": [
+          "signal_consistency",
+          "odd_even_depth",
+          "secondary_eclipse",
+          "transit_shape",
+          "pixel_centroid_1d"
+        ],
+        "missing_diagnostics": [
+          "tpf_2d_difference_imaging"
+        ],
+        "explanation": "Signal exhibits eclipsing-binary or blend indicators (secondary eclipse, odd/even asymmetry, V-shape, or centroid shift)."
+      }
+    }
+  ]
+}

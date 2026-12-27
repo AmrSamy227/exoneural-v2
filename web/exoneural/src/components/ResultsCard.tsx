@@ -1,17 +1,14 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle2, AlertTriangle, XCircle, Globe, Loader2, Telescope } from 'lucide-react';
+import TiltedCard from './ui/TiltedCard';
 
 interface PredictionResult {
   prediction: string;
   confidence: number;
   status?: string;
   error?: string;
-  probabilities?: {
-    'False Positive': number;
-    'Candidate Exoplanet': number;
-    'Confirmed Exoplanet': number;
-  };
+  probabilities?: Record<string, number>;
 }
 
 interface ResultsCardProps {
@@ -56,8 +53,13 @@ const ResultsCard: React.FC<ResultsCardProps> = ({ result, loading, onViewInMap 
 
   if (!result && !loading) {
     return (
-      <section aria-label="Classification telemetry" className="surface-panel p-6 flex flex-col justify-between">
-        <div className="pb-4 mb-5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+      <TiltedCard
+        as="section"
+        aria-label="Classification telemetry"
+        maxTilt={2.2}
+        className="p-6 flex flex-col justify-between"
+      >
+        <div className="pb-4 mb-5 border-b border-white/10 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-medium text-[var(--text-primary)]">
               Classification Output
@@ -70,7 +72,7 @@ const ResultsCard: React.FC<ResultsCardProps> = ({ result, loading, onViewInMap 
         </div>
 
         {/* Orbital Wireframe Telemetry Preview */}
-        <div className="relative rounded-xl bg-[#050810] border border-[var(--border-hairline)] overflow-hidden mb-5">
+        <div className="relative rounded-xl bg-black/25 border border-white/10 overflow-hidden mb-5">
           <svg
             viewBox="0 0 420 185"
             className="w-full h-44 block"
@@ -127,7 +129,7 @@ const ResultsCard: React.FC<ResultsCardProps> = ({ result, loading, onViewInMap 
           </svg>
         </div>
 
-        <div className="bg-[var(--bg-deep)] border border-[var(--border-hairline)] rounded-xl p-4 mb-4">
+        <div className="bg-white/[0.03] border border-white/10 rounded-xl p-4 mb-4">
           <h3 className="text-sm font-medium text-[var(--text-primary)] mb-1">
             Awaiting Target Parameters
           </h3>
@@ -136,7 +138,7 @@ const ResultsCard: React.FC<ResultsCardProps> = ({ result, loading, onViewInMap 
           </p>
         </div>
 
-        <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
           <span className="text-[var(--text-muted)]">
             Status: <span className="text-[var(--text-primary)]">Idle (Ready)</span>
           </span>
@@ -152,15 +154,20 @@ const ResultsCard: React.FC<ResultsCardProps> = ({ result, loading, onViewInMap 
             </span>
           </div>
         </div>
-      </section>
+      </TiltedCard>
     );
   }
 
   const meta = result ? getStatusMeta(result.prediction) : getStatusMeta('default');
 
   return (
-    <section aria-label="Classification telemetry" className="surface-panel p-6 flex flex-col justify-between">
-      <div className="pb-4 mb-5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+    <TiltedCard
+      as="section"
+      aria-label="Classification telemetry"
+      maxTilt={2.2}
+      className="p-6 flex flex-col justify-between"
+    >
+      <div className="pb-4 mb-5 border-b border-white/10 flex items-center justify-between">
         <div>
           <h2 className="text-lg font-medium text-[var(--text-primary)]">
             Classification Output
@@ -229,6 +236,14 @@ const ResultsCard: React.FC<ResultsCardProps> = ({ result, loading, onViewInMap 
                   </p>
                   <div className="space-y-2.5">
                     {Object.entries(result.probabilities)
+                      .map(([rawKey, probability]): [string, number] => {
+                        const keyMap: Record<string, string> = {
+                          false_positive: 'False Positive',
+                          candidate: 'Candidate Exoplanet',
+                          confirmed: 'Confirmed Exoplanet',
+                        };
+                        return [keyMap[rawKey] || rawKey, probability];
+                      })
                       .sort(([keyA], [keyB]) => {
                         const order = ['Confirmed Exoplanet', 'Candidate Exoplanet', 'False Positive'];
                         return order.indexOf(keyA) - order.indexOf(keyB);
@@ -261,7 +276,7 @@ const ResultsCard: React.FC<ResultsCardProps> = ({ result, loading, onViewInMap 
           )}
 
           {!result.error && (
-            <div className="pt-4 border-t border-[var(--border-hairline)]">
+            <div className="pt-4 border-t border-white/10">
               <button
                 type="button"
                 onClick={onViewInMap}
@@ -274,7 +289,7 @@ const ResultsCard: React.FC<ResultsCardProps> = ({ result, loading, onViewInMap 
           )}
         </motion.div>
       ) : null}
-    </section>
+    </TiltedCard>
   );
 };
 

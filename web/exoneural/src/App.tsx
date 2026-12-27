@@ -15,21 +15,22 @@ import PredictionForm from "./components/PredictionForm";
 import type { ExternalFormConfig } from "./components/PredictionForm";
 import ResultsCard from "./components/ResultsCard";
 import LightCurveChart from "./components/LightCurveChart";
+import type { LightCurvePresetKey, LightCurveOverrides } from "./components/LightCurveChart";
 import FeaturedTargets from "./components/FeaturedTargets";
+import RawLightCurveAnalyzer from "./components/RawLightCurveAnalyzer";
 import Footer from "./components/Footer";
 import MissionBriefing from "./components/MissionBriefing";
 import CaptainMessage from "./components/CaptainMessage";
 import IntroSequence from "./components/IntroSequence";
 import LoadingSpinner from "./components/LoadingSpinner";
+import type { AnalysisJobSummary } from "./types/analysis";
+import { API_BASE_URL, API_TIMEOUT } from "./config/api";
 
 // Lazy load heavy components
 const TeamPage = lazy(() => import("./components/TeamPage"));
 const GalaxyMap = lazy(() => import("./components/GalaxyMap"));
 const PlanetAnalysis = lazy(() => import("./components/PlanetAnalysis"));
 const MissionLogbook = lazy(() => import("./components/MissionLogbook"));
-
-// API Configuration
-const API_BASE_URL = "https://exoneural-backend-repo-b2x7.onrender.com";
 
 interface PredictionResult {
   prediction: string;
@@ -98,6 +99,7 @@ function App() {
   const [showMessage, setShowMessage] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [externalFormConfig, setExternalFormConfig] = useState<ExternalFormConfig | null>(null);
+  const [analysisTool, setAnalysisTool] = useState<'raw' | 'koi'>('raw');
 
   useEffect(() => {
     const onScroll = () => {
@@ -112,6 +114,27 @@ function App() {
 
   const [discoveredPlanets, setDiscoveredPlanets] = useState<Planet[]>(getInitialPlanets);
   const [selectedPlanet, setSelectedPlanet] = useState<Planet | null>(null);
+  const [savedJobs, setSavedJobs] = useState<AnalysisJobSummary[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+
+  const fetchSavedJobs = async () => {
+    setJobsLoading(true);
+    try {
+      const res = await axios.get(`${API_BASE_URL}/api/lightcurve/jobs`, { timeout: 20000 });
+      if (Array.isArray(res.data?.jobs)) {
+        setSavedJobs(res.data.jobs);
+      }
+    } catch {
+      // Non-fatal if backend is unreachable
+    } finally {
+      setJobsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSavedJobs();
+  }, []);
 
   useEffect(() => {
     try {
@@ -192,7 +215,56 @@ function App() {
     setShowMessage(false);
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/predict`, data);
+      if (data?.batch === true && Array.isArray(data.data)) {
+        const response = await axios.post(
+          `${API_BASE_URL}/batch_predict`,
+          { data: data.data },
+          { timeout: API_TIMEOUT }
+        );
+        const batchResults = response.data?.results || [];
+        if (batchResults.length === 0) {
+          throw new Error("Batch prediction returned no results.");
+        }
+
+        const newPlanets: Planet[] = [];
+        batchResults.forEach((itemRes: any, idx: number) => {
+          if (itemRes && itemRes.confidence !== undefined && !itemRes.error) {
+            const rowInput = data.data[itemRes.row_index ?? idx] || {};
+            const classification = classifyPlanet(itemRes.prediction);
+            newPlanets.push({
+              id: `planet-${Date.now()}-${idx}`,
+              name: generatePlanetName(discoveredPlanets.length + idx),
+              mass: parseFloat(rowInput.koi_prad) || 1.0,
+              radius: parseFloat(rowInput.koi_prad) || 1.0,
+              orbitalPeriod: parseFloat(rowInput.koi_period) || 365,
+              distance: parseFloat(rowInput.koi_sma) || 1.0,
+              equilibriumTemp: parseFloat(rowInput.koi_teq) || 288,
+              stellarTemp: parseFloat(rowInput.koi_steff) || 5778,
+              stellarRadius: parseFloat(rowInput.koi_srad) || 1.0,
+              detectionConfidence: itemRes.confidence,
+              classification,
+              discoveryDate: new Date().toISOString(),
+              notes: `Batch row ${(itemRes.row_index ?? idx) + 1}`,
+              inputData: rowInput,
+              rawPrediction: itemRes.prediction,
+              probabilities: itemRes.probabilities,
+            });
+          }
+        });
+
+        if (newPlanets.length > 0) {
+          setDiscoveredPlanets((prev) => [...prev, ...newPlanets]);
+          setSelectedPlanet(newPlanets[0]);
+        }
+
+        const primary = batchResults.find((r: any) => !r.error) || batchResults[0];
+        setResult(primary);
+        return;
+      }
+
+      const response = await axios.post(`${API_BASE_URL}/predict`, data, {
+        timeout: API_TIMEOUT,
+      });
       const predictionData = response.data;
 
       setResult(predictionData);
@@ -227,8 +299,12 @@ function App() {
       let errorMessage = "Unexpected error occurred";
       if (err.response?.data?.error) {
         errorMessage = err.response.data.error;
+      } else if (err.code === "ECONNABORTED") {
+        errorMessage = "Detection request timed out. Please try again.";
       } else if (err.code === "ECONNREFUSED" || err.message?.includes("Network Error")) {
         errorMessage = "Cannot connect to backend. Ensure the prediction service is reachable.";
+      } else if (err.message) {
+        errorMessage = err.message;
       }
       setError(errorMessage);
       setResult({
@@ -250,6 +326,7 @@ function App() {
     preset: HeroPresetOption;
     inputMode: HeroInputMode;
   }) => {
+    setAnalysisTool('koi');
     setExternalFormConfig({
       model,
       preset,
@@ -260,6 +337,7 @@ function App() {
   };
 
   const handleFeaturedTargetSelect = (preset: 'confirmed' | 'candidate' | 'hot_jupiter') => {
+    setAnalysisTool('koi');
     setExternalFormConfig({
       model: "LightGBM",
       preset,
@@ -269,6 +347,24 @@ function App() {
     });
   };
 
+  const handleApplyLightCurveToClassifier = (
+    preset: LightCurvePresetKey,
+    overrides: LightCurveOverrides
+  ) => {
+    setAnalysisTool('koi');
+    setExternalFormConfig({
+      model: externalFormConfig?.model || "LightGBM",
+      preset,
+      inputMode: "manual",
+      step: 3,
+      overrides,
+      nonce: Date.now(),
+    });
+    const workbench = document.getElementById("workbench");
+    if (workbench) {
+      workbench.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
   const handleCompleteIntro = () => {
     setCurrentPage("briefing");
   };
@@ -299,6 +395,14 @@ function App() {
 
   const navigateTo = (page: PageId) => {
     setCurrentPage(page);
+    if (page === "map" || page === "analysis") {
+      fetchSavedJobs();
+    }
+  };
+
+  const handleOpenAnalysisRun = (jobId: string) => {
+    setSelectedJobId(jobId);
+    setCurrentPage("analysis");
   };
 
   const stats = {
@@ -328,14 +432,12 @@ function App() {
       id: "map",
       label: "Galaxy Map",
       icon: Map,
-      disabled: discoveredPlanets.length === 0,
-      badge: discoveredPlanets.length > 0 ? discoveredPlanets.length : undefined,
+      badge: savedJobs.length > 0 ? savedJobs.length : undefined,
     },
     {
       id: "analysis",
       label: "Analysis",
       icon: Globe,
-      disabled: discoveredPlanets.length === 0,
     },
     {
       id: "logbook",
@@ -354,123 +456,179 @@ function App() {
 
       <SpaceBackground />
 
-      {showNav && (
-        <header
-          className={`${
-            currentPage === "home" && !isScrolled
-              ? "fixed top-0 inset-x-0 bg-gradient-to-b from-[#050810]/85 via-[#050810]/40 to-transparent"
-              : `${
-                  currentPage === "home" ? "fixed top-0 inset-x-0" : "sticky top-0"
-                } bg-gradient-to-r from-[#071124]/95 via-[#0B1D3A]/95 to-[#071124]/95 backdrop-blur-md border-b border-sky-400/25 shadow-[0_4px_24px_rgba(0,0,0,0.45)]`
-          } z-30 transition-[background-color,border-color,box-shadow] duration-300`}
-        >
-          {/* Desktop Navbar (md+): symmetric [Detection, Galaxy Map] EXONEURAL [Analysis, Logbook, Team] */}
-          <div className="hidden md:flex max-w-5xl mx-auto px-6 h-16 items-center justify-center gap-8 lg:gap-10">
-            <nav aria-label="Primary navigation left" className="flex items-center gap-6 lg:gap-8">
-              {navItems.slice(0, 2).map((item) => {
-                const isActive = currentPage === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigateTo(item.id)}
-                    disabled={item.disabled}
-                    className={`font-display uppercase tracking-[0.14em] text-xs lg:text-sm transition-colors ${
-                      isActive
-                        ? "text-[#38BDF8]"
-                        : item.disabled
-                        ? "text-white/30 cursor-not-allowed"
-                        : "text-white/80 hover:text-white"
-                    }`}
+      {showNav && (() => {
+        const showHudDock = currentPage !== "home" || isScrolled;
+        return (
+          <header
+            className={`${
+              currentPage === "home" ? "fixed top-0 inset-x-0" : "sticky top-0"
+            } z-30 pointer-events-none transition-all duration-300`}
+          >
+            <div className="max-w-4xl mx-auto px-2 sm:px-4 pointer-events-auto relative">
+              {/* Chamfered Aerospace HUD Dock Backdrop (visible when scrolled or on inner pages) */}
+              {showHudDock && (
+                <div
+                  aria-hidden="true"
+                  className="hidden md:block absolute inset-x-2 top-0 h-[60px] pointer-events-none drop-shadow-[0_10px_28px_rgba(2,10,24,0.65)]"
+                >
+                  <svg
+                    viewBox="0 0 1000 60"
+                    preserveAspectRatio="none"
+                    className="w-full h-full block"
                   >
-                    {item.label}
-                    {item.badge !== undefined && (
-                      <span className="ml-1.5 text-[10px] font-mono text-[var(--accent-hover)]">
-                        ({item.badge})
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
+                    <defs>
+                      <linearGradient id="hud-nav-fill" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="rgba(8, 19, 38, 0.88)" />
+                        <stop offset="50%" stopColor="rgba(18, 43, 78, 0.86)" />
+                        <stop offset="100%" stopColor="rgba(8, 19, 38, 0.88)" />
+                      </linearGradient>
+                      <linearGradient id="hud-nav-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="rgba(125, 211, 252, 0.25)" />
+                        <stop offset="50%" stopColor="rgba(186, 230, 253, 0.55)" />
+                        <stop offset="100%" stopColor="rgba(125, 211, 252, 0.25)" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M 0 0 L 1000 0 L 972 44 Q 969 48 962 48 L 598 48 L 580 58 L 420 58 L 402 48 L 38 48 Q 31 48 28 44 Z"
+                      fill="url(#hud-nav-fill)"
+                      stroke="url(#hud-nav-stroke)"
+                      strokeWidth="1.25"
+                    />
+                  </svg>
+                </div>
+              )}
 
-            <button
-              type="button"
-              onClick={() => navigateTo("home")}
-              className="font-nasa text-base sm:text-lg tracking-[0.28em] text-white hover:text-[var(--accent-hover)] transition-colors shrink-0"
-            >
-              EXONEURAL
-            </button>
+              {/* Desktop Navbar (md+): symmetric [Detection, Galaxy Map] EXONEURAL [Analysis, Logbook, Team] */}
+              <div
+                className={`hidden md:flex relative z-10 items-center justify-center gap-7 lg:gap-9 transition-all duration-300 ${
+                  showHudDock ? "h-[54px] px-10" : "h-16 px-4"
+                }`}
+              >
+                <nav aria-label="Primary navigation left" className="flex items-center gap-6 lg:gap-7">
+                  {navItems.slice(0, 2).map((item) => {
+                    const isActive = currentPage === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigateTo(item.id)}
+                        disabled={item.disabled}
+                        className={`relative font-display uppercase tracking-[0.14em] text-xs lg:text-[13px] py-1 transition-colors ${
+                          isActive
+                            ? "text-[#38BDF8]"
+                            : item.disabled
+                            ? "text-white/30 cursor-not-allowed"
+                            : "text-white/80 hover:text-white"
+                        }`}
+                      >
+                        {item.label}
+                        {item.badge !== undefined && (
+                          <span className="ml-1.5 text-[10px] font-mono text-[var(--accent-hover)]">
+                            ({item.badge})
+                          </span>
+                        )}
+                        {isActive && showHudDock && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute left-1/2 -translate-x-1/2 -bottom-2.5 w-8 h-[2px] rounded-full bg-[#38BDF8] shadow-[0_0_10px_#38BDF8]"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
 
-            <nav aria-label="Primary navigation right" className="flex items-center gap-6 lg:gap-8">
-              {navItems.slice(2).map((item) => {
-                const isActive = currentPage === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigateTo(item.id)}
-                    disabled={item.disabled}
-                    className={`font-display uppercase tracking-[0.14em] text-xs lg:text-sm transition-colors ${
-                      isActive
-                        ? "text-[#38BDF8]"
-                        : item.disabled
-                        ? "text-white/30 cursor-not-allowed"
-                        : "text-white/80 hover:text-white"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => navigateTo("home")}
+                  className="font-nasa text-base sm:text-lg tracking-[0.26em] text-white hover:text-[var(--accent-hover)] transition-colors shrink-0 px-2"
+                >
+                  EXONEURAL
+                </button>
 
-          {/* Mobile Navbar (< md): Desktop-style centered EXONEURAL + inline links */}
-          <div className="md:hidden px-3 py-2.5 flex flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigateTo("home")}
-              className="font-nasa text-sm tracking-[0.26em] text-white"
-            >
-              EXONEURAL
-            </button>
-            <nav
-              aria-label="Mobile navigation"
-              className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1"
-            >
-              {navItems.map((item) => {
-                const isActive = currentPage === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigateTo(item.id)}
-                    disabled={item.disabled}
-                    className={`font-display uppercase tracking-[0.12em] text-[11px] transition-colors ${
-                      isActive
-                        ? "text-[#38BDF8]"
-                        : item.disabled
-                        ? "text-white/30 cursor-not-allowed"
-                        : "text-white/80 hover:text-white"
-                    }`}
-                  >
-                    {item.label}
-                    {item.badge !== undefined && (
-                      <span className="ml-1 text-[10px] font-mono text-[var(--accent-hover)]">
-                        ({item.badge})
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </header>
-      )}
+                <nav aria-label="Primary navigation right" className="flex items-center gap-6 lg:gap-7">
+                  {navItems.slice(2).map((item) => {
+                    const isActive = currentPage === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigateTo(item.id)}
+                        disabled={item.disabled}
+                        className={`relative font-display uppercase tracking-[0.14em] text-xs lg:text-[13px] py-1 transition-colors ${
+                          isActive
+                            ? "text-[#38BDF8]"
+                            : item.disabled
+                            ? "text-white/30 cursor-not-allowed"
+                            : "text-white/80 hover:text-white"
+                        }`}
+                      >
+                        {item.label}
+                        {isActive && showHudDock && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute left-1/2 -translate-x-1/2 -bottom-2.5 w-8 h-[2px] rounded-full bg-[#38BDF8] shadow-[0_0_10px_#38BDF8]"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
 
-      {/* Main Pages */}
-      <main className="relative z-10 min-h-screen">
+              {/* Mobile Navbar (< md): Desktop-style centered EXONEURAL + inline links */}
+              <div
+                className={`md:hidden px-3 py-2.5 flex flex-col items-center gap-2 transition-all duration-300 ${
+                  showHudDock
+                    ? "mx-1 rounded-b-2xl bg-gradient-to-r from-[#081326]/95 via-[#122B4E]/95 to-[#081326]/95 backdrop-blur-md border-x border-b border-sky-300/30 shadow-[0_8px_24px_rgba(2,10,24,0.65)]"
+                    : ""
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => navigateTo("home")}
+                  className="font-nasa text-sm tracking-[0.26em] text-white"
+                >
+                  EXONEURAL
+                </button>
+                <nav
+                  aria-label="Mobile navigation"
+                  className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1"
+                >
+                  {navItems.map((item) => {
+                    const isActive = currentPage === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigateTo(item.id)}
+                        disabled={item.disabled}
+                        className={`font-display uppercase tracking-[0.12em] text-[11px] transition-colors ${
+                          isActive
+                            ? "text-[#38BDF8]"
+                            : item.disabled
+                            ? "text-white/30 cursor-not-allowed"
+                            : "text-white/80 hover:text-white"
+                        }`}
+                      >
+                        {item.label}
+                        {item.badge !== undefined && (
+                          <span className="ml-1 text-[10px] font-mono text-[var(--accent-hover)]">
+                            ({item.badge})
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+            </div>
+          </header>
+        );
+      })()}
+
+      {/* Main Pages (no z-index on main so fixed mobile sheets/drawers layer cleanly above header) */}
+      <main className="relative min-h-screen">
         {currentPage === "intro" && (
           <IntroSequence onComplete={handleCompleteIntro} />
         )}
@@ -529,32 +687,112 @@ function App() {
                 </motion.section>
               )}
 
-              {error && (
-                <div
-                  role="alert"
-                  className="mb-8 p-4 bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.3)] rounded-xl text-sm text-[var(--status-false-positive)]"
-                >
-                  <p className="font-medium">Connection error</p>
-                  <p className="mt-1 text-xs opacity-90">{error}</p>
+              {/* Exoplanet Analysis Tool Switcher */}
+              <div className="mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-4">
+                  <div>
+                    <h2 className="text-xl sm:text-2xl font-medium text-[var(--text-primary)]">
+                      Exoplanet Analysis
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
+                      Choose between real NASA MAST light-curve transit detection or Kepler KOI catalog classification.
+                    </p>
+                  </div>
                 </div>
-              )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 items-stretch">
-                <PredictionForm
-                  onPredict={handlePredict}
-                  loading={loading}
-                  externalConfig={externalFormConfig}
-                />
-                <ResultsCard
-                  result={result}
-                  loading={loading}
-                  onViewInMap={handleViewInMap}
-                />
+                <div
+                  role="tablist"
+                  aria-label="Exoplanet analysis tools"
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={analysisTool === 'raw'}
+                    onClick={() => setAnalysisTool('raw')}
+                    className={`text-left p-4 rounded-xl border transition-colors ${
+                      analysisTool === 'raw'
+                        ? 'bg-[var(--accent-muted)] border-[rgba(14,165,233,0.5)]'
+                        : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-[var(--text-primary)]">
+                        Search for Planets
+                      </span>
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[rgba(14,165,233,0.2)] text-[var(--accent-hover)]">
+                        Primary
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1">
+                      Explore distant stars using real NASA brightness observations, search for repeating signals, and compare with known planets.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={analysisTool === 'koi'}
+                    onClick={() => setAnalysisTool('koi')}
+                    className={`text-left p-4 rounded-xl border transition-colors ${
+                      analysisTool === 'koi'
+                        ? 'bg-[var(--accent-muted)] border-[rgba(14,165,233,0.5)]'
+                        : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-[var(--text-primary)]">
+                        Classify Known Candidates
+                      </span>
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-white/10 text-[var(--text-secondary)]">
+                        Secondary
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1">
+                      Classify existing Kepler Objects of Interest using the trained 31-feature LightGBM model.
+                    </p>
+                  </button>
+                </div>
               </div>
 
-              <LightCurveChart />
+              {analysisTool === 'raw' ? (
+                <div role="tabpanel" aria-label="Raw Light Curve Analysis" className="mb-8">
+                  <RawLightCurveAnalyzer apiBaseUrl={API_BASE_URL} onJobsChanged={fetchSavedJobs} />
+                </div>
+              ) : (
+                <div role="tabpanel" aria-label="KOI Classification" className="space-y-6 mb-8">
+                  {error && (
+                    <div
+                      role="alert"
+                      className="p-4 bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.3)] rounded-xl text-sm text-[var(--status-false-positive)]"
+                    >
+                      <p className="font-medium">Connection error</p>
+                      <p className="mt-1 text-xs opacity-90">{error}</p>
+                    </div>
+                  )}
 
-              <FeaturedTargets onSelectTarget={handleFeaturedTargetSelect} />
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+                    <PredictionForm
+                      onPredict={handlePredict}
+                      loading={loading}
+                      externalConfig={externalFormConfig}
+                    />
+                    <ResultsCard
+                      result={result}
+                      loading={loading}
+                      onViewInMap={handleViewInMap}
+                    />
+                  </div>
+
+                  <LightCurveChart
+                    selectedPlanet={selectedPlanet}
+                    activePreset={externalFormConfig?.preset}
+                    onApplyToClassifier={handleApplyLightCurveToClassifier}
+                  />
+
+                  <FeaturedTargets onSelectTarget={handleFeaturedTargetSelect} />
+                </div>
+              )}
 
               <Footer onNavigateTeam={() => navigateTo("team")} />
             </div>
@@ -562,20 +800,26 @@ function App() {
         )}
 
         {currentPage === "map" && (
-          <Suspense fallback={<LoadingSpinner message="Loading Galaxy Map..." size="lg" />}>
+          <Suspense fallback={<LoadingSpinner message="Loading Stellar Systems Explorer..." size="lg" />}>
             <GalaxyMap
-              planets={discoveredPlanets}
-              onSelectPlanet={handleSelectPlanet}
+              apiBaseUrl={API_BASE_URL}
+              jobs={savedJobs}
+              loading={jobsLoading}
+              onRefreshJobs={fetchSavedJobs}
+              onOpenAnalysisRun={handleOpenAnalysisRun}
+              onNavigateHome={() => navigateTo("home")}
             />
           </Suspense>
         )}
 
         {currentPage === "analysis" && (
-          <Suspense fallback={<LoadingSpinner message="Loading Analysis Dashboard..." size="lg" />}>
+          <Suspense fallback={<LoadingSpinner message="Loading Target Analysis Explorer..." size="lg" />}>
             <PlanetAnalysis
-              planets={discoveredPlanets}
-              selectedPlanet={selectedPlanet}
-              onSelectPlanet={handleSelectPlanet}
+              apiBaseUrl={API_BASE_URL}
+              jobs={savedJobs}
+              selectedJobId={selectedJobId}
+              onSelectJobId={setSelectedJobId}
+              onNavigateHome={() => navigateTo("home")}
             />
           </Suspense>
         )}

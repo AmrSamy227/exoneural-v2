@@ -1,0 +1,730 @@
+{
+  "kplr011446443": {
+    "kepid": 11446443,
+    "target_name": "kplr011446443",
+    "total_llc_available": 15,
+    "products": [
+      {
+        "filename": "kplr011446443-2009131105131_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2009131105131_llc.fits",
+        "size": 77760,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2009166043257_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2009166043257_llc.fits",
+        "size": 192960,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2009259160929_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2009259160929_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2009350155506_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2009350155506_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2010009091648_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2010009091648_llc.fits",
+        "size": 132480,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2010174085026_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2010174085026_llc.fits",
+        "size": 492480,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2010265121752_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2010265121752_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2010355172524_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2010355172524_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2011177032512_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2011177032512_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2011271113734_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2011271113734_llc.fits",
+        "size": 486720,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2012004120508_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2012004120508_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2012179063303_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2012179063303_llc.fits",
+        "size": 472320,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2012277125453_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2012277125453_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2013011073258_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2013011073258_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      },
+      {
+        "filename": "kplr011446443-2013131215648_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0114/011446443/kplr011446443-2013131215648_llc.fits",
+        "size": 187200,
+        "obs_id": "kplr011446443_lc_Q111111110111011101"
+      }
+    ],
+    "queried_at": "2026-12-25T23:45:32Z"
+  },
+  "kplr010666592": {
+    "kepid": 10666592,
+    "target_name": "kplr010666592",
+    "total_llc_available": 18,
+    "products": [
+      {
+        "filename": "kplr010666592-2009131105131_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2009131105131_llc.fits",
+        "size": 77760,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2009166043257_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2009166043257_llc.fits",
+        "size": 192960,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2009259160929_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2009259160929_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2009350155506_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2009350155506_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2010078095331_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2010078095331_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2010174085026_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2010174085026_llc.fits",
+        "size": 492480,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2010265121752_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2010265121752_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2010355172524_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2010355172524_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2011073133259_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2011073133259_llc.fits",
+        "size": 357120,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2011177032512_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2011177032512_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2011271113734_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2011271113734_llc.fits",
+        "size": 486720,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2012004120508_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2012004120508_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2012088054726_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2012088054726_llc.fits",
+        "size": 434880,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2012179063303_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2012179063303_llc.fits",
+        "size": 472320,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2012277125453_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2012277125453_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2013011073258_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2013011073258_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2013098041711_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2013098041711_llc.fits",
+        "size": 449280,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr010666592-2013131215648_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0106/010666592/kplr010666592-2013131215648_llc.fits",
+        "size": 187200,
+        "obs_id": "kplr010666592_lc_Q111111111111111111"
+      }
+    ],
+    "queried_at": "2026-12-25T23:50:32Z"
+  },
+  "kplr008552202": {
+    "kepid": 8552202,
+    "target_name": "kplr008552202",
+    "total_llc_available": 17,
+    "products": [
+      {
+        "filename": "kplr008552202-2009166043257_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2009166043257_llc.fits",
+        "size": 192960,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2009259160929_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2009259160929_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2009350155506_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2009350155506_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2010078095331_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2010078095331_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2010174085026_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2010174085026_llc.fits",
+        "size": 492480,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2010265121752_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2010265121752_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2010355172524_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2010355172524_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2011073133259_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2011073133259_llc.fits",
+        "size": 357120,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2011177032512_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2011177032512_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2011271113734_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2011271113734_llc.fits",
+        "size": 486720,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2012004120508_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2012004120508_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2012088054726_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2012088054726_llc.fits",
+        "size": 434880,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2012179063303_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2012179063303_llc.fits",
+        "size": 472320,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2012277125453_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2012277125453_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2013011073258_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2013011073258_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2013098041711_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2013098041711_llc.fits",
+        "size": 449280,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr008552202-2013131215648_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0085/008552202/kplr008552202-2013131215648_llc.fits",
+        "size": 187200,
+        "obs_id": "kplr008552202_lc_Q011111111111111111"
+      }
+    ],
+    "queried_at": "2026-12-25T23:58:04Z"
+  },
+  "kplr010419211": {
+    "kepid": 10419211,
+    "target_name": "kplr010419211",
+    "total_llc_available": 14,
+    "products": [
+      {
+        "filename": "kplr010419211-2009166043257_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2009166043257_llc.fits",
+        "size": 192960,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2009259160929_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2009259160929_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2009350155506_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2009350155506_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2010078095331_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2010078095331_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2010174085026_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2010174085026_llc.fits",
+        "size": 492480,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2010265121752_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2010265121752_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2011073133259_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2011073133259_llc.fits",
+        "size": 357120,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2011177032512_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2011177032512_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2011271113734_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2011271113734_llc.fits",
+        "size": 486720,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2012088054726_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2012088054726_llc.fits",
+        "size": 434880,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2012179063303_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2012179063303_llc.fits",
+        "size": 472320,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2012277125453_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2012277125453_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2013098041711_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2013098041711_llc.fits",
+        "size": 449280,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      },
+      {
+        "filename": "kplr010419211-2013131215648_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0104/010419211/kplr010419211-2013131215648_llc.fits",
+        "size": 187200,
+        "obs_id": "kplr010419211_lc_Q011111101110111011"
+      }
+    ],
+    "queried_at": "2026-12-26T00:01:40Z"
+  },
+  "kplr003554600": {
+    "kepid": 3554600,
+    "target_name": "kplr003554600",
+    "total_llc_available": 13,
+    "products": [
+      {
+        "filename": "kplr003554600-2009259160929_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2009259160929_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2009350155506_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2009350155506_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2010078095331_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2010078095331_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2010174085026_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2010174085026_llc.fits",
+        "size": 492480,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2010355172524_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2010355172524_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2011073133259_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2011073133259_llc.fits",
+        "size": 357120,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2011177032512_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2011177032512_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2012004120508_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2012004120508_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2012088054726_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2012088054726_llc.fits",
+        "size": 434880,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2012179063303_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2012179063303_llc.fits",
+        "size": 472320,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2013011073258_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2013011073258_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2013098041711_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2013098041711_llc.fits",
+        "size": 449280,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      },
+      {
+        "filename": "kplr003554600-2013131215648_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0035/003554600/kplr003554600-2013131215648_llc.fits",
+        "size": 187200,
+        "obs_id": "kplr003554600_lc_Q001111011101110111"
+      }
+    ],
+    "queried_at": "2026-12-26T00:04:18Z"
+  },
+  "kplr006922244": {
+    "kepid": 6922244,
+    "target_name": "kplr006922244",
+    "total_llc_available": 18,
+    "products": [
+      {
+        "filename": "kplr006922244-2009131105131_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2009131105131_llc.fits",
+        "size": 77760,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2009166043257_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2009166043257_llc.fits",
+        "size": 192960,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2009259160929_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2009259160929_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2009350155506_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2009350155506_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2010078095331_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2010078095331_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2010174085026_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2010174085026_llc.fits",
+        "size": 492480,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2010265121752_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2010265121752_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2010355172524_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2010355172524_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2011073133259_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2011073133259_llc.fits",
+        "size": 357120,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2011177032512_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2011177032512_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2011271113734_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2011271113734_llc.fits",
+        "size": 486720,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2012004120508_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2012004120508_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2012088054726_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2012088054726_llc.fits",
+        "size": 434880,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2012179063303_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2012179063303_llc.fits",
+        "size": 472320,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2012277125453_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2012277125453_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2013011073258_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2013011073258_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2013098041711_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2013098041711_llc.fits",
+        "size": 449280,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      },
+      {
+        "filename": "kplr006922244-2013131215648_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0069/006922244/kplr006922244-2013131215648_llc.fits",
+        "size": 187200,
+        "obs_id": "kplr006922244_lc_Q111111111111111111"
+      }
+    ],
+    "queried_at": "2026-12-26T00:09:39Z"
+  },
+  "kplr010526549": {
+    "kepid": 10526549,
+    "target_name": "kplr010526549",
+    "total_llc_available": 17,
+    "products": [
+      {
+        "filename": "kplr010526549-2009166043257_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2009166043257_llc.fits",
+        "size": 192960,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2009259160929_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2009259160929_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2009350155506_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2009350155506_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2010078095331_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2010078095331_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2010174085026_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2010174085026_llc.fits",
+        "size": 492480,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2010265121752_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2010265121752_llc.fits",
+        "size": 469440,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2010355172524_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2010355172524_llc.fits",
+        "size": 466560,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2011073133259_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2011073133259_llc.fits",
+        "size": 357120,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2011177032512_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2011177032512_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2011271113734_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2011271113734_llc.fits",
+        "size": 486720,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2012004120508_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2012004120508_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2012088054726_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2012088054726_llc.fits",
+        "size": 434880,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2012179063303_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2012179063303_llc.fits",
+        "size": 472320,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2012277125453_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2012277125453_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2013011073258_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2013011073258_llc.fits",
+        "size": 506880,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2013098041711_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2013098041711_llc.fits",
+        "size": 449280,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      },
+      {
+        "filename": "kplr010526549-2013131215648_llc.fits",
+        "dataURI": "mast:KEPLER/url/missions/kepler/lightcurves/0105/010526549/kplr010526549-2013131215648_llc.fits",
+        "size": 187200,
+        "obs_id": "kplr010526549_lc_Q011111111111111111"
+      }
+    ],
+    "queried_at": "2026-12-26T00:16:18Z"
+  }
+}

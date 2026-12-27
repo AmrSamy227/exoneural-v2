@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Code, Database, Brain, Film } from 'lucide-react';
+import TiltedCard from './ui/TiltedCard';
 
 interface TeamMember {
   name: string;
@@ -74,9 +75,9 @@ const TeamPage: React.FC = () => {
         </span>
       </motion.div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {teamMembers.map((member, index) => (
-          <motion.article
+          <motion.div
             key={member.name}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -85,9 +86,9 @@ const TeamPage: React.FC = () => {
               delay: index * 0.04,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="surface-card p-6 flex flex-col justify-between hover:border-[var(--border-strong)] transition-colors"
           >
-            <div>
+            <TiltedCard as="article" fullHeight maxTilt={5} className="p-5 sm:p-6 flex flex-col justify-between h-full">
+              <div>
               <div className="flex items-center justify-between gap-3 mb-4">
                 <div className="w-9 h-9 rounded-lg bg-[var(--bg-raised)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--accent)] shrink-0">
                   {member.icon}
@@ -103,8 +104,9 @@ const TeamPage: React.FC = () => {
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                 {member.description}
               </p>
-            </div>
-          </motion.article>
+              </div>
+            </TiltedCard>
+          </motion.div>
         ))}
       </div>
     </div>

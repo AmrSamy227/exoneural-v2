@@ -7,7 +7,16 @@ __pycache__/
 env/
 venv/
 .env
-.venv
+.env.local
+.env.*.local
+!.env.example
+!.env.development.example
+!.env.production.example
+# AI agent local skills & virtual environments
+.agent/
+**/.agent/
+.venv/
+**/.venv/
 pip-log.txt
 pip-delete-this-directory.txt
 .tox/
@@ -90,10 +99,12 @@ tmp/
 logs/
 *.log
 
-# Database
+# Database & runtime generated files
 *.db
 *.sqlite
 *.sqlite3
+web/backend/uploads/
+web/backend/job_outputs/
 
 # Jupyter Notebook
 .ipynb_checkpoints
@@ -116,7 +127,16 @@ celerybeat.pid
 
 # Environments
 .env
-.venv
+.env.local
+.env.*.local
+!.env.example
+!.env.development.example
+!.env.production.example
+# AI agent local skills & virtual environments
+.agent/
+**/.agent/
+.venv/
+**/.venv/
 env/
 venv/
 ENV/

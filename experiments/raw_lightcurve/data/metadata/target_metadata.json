@@ -1,0 +1,261 @@
+[
+  {
+    "kepid": 11446443,
+    "kepoi_name": "K00001.01",
+    "target_label": "Kepler-1 b",
+    "fits_files": [
+      {
+        "file": "kplr011446443-2009131105131_llc.fits",
+        "kepid": 11446443,
+        "object": "KIC 11446443",
+        "mission": "Kepler",
+        "quarter": 0,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 476
+      },
+      {
+        "file": "kplr011446443-2009166043257_llc.fits",
+        "kepid": 11446443,
+        "object": "KIC 11446443",
+        "mission": "Kepler",
+        "quarter": 1,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 1639
+      }
+    ],
+    "preprocessing_stats": {
+      "n_raw_cadences": 2115,
+      "n_quality_rejected": 272,
+      "n_invalid_rejected": 0,
+      "n_upper_outliers_rejected": 28,
+      "n_clean_cadences": 1815,
+      "n_segments": 3,
+      "baseline_days": 44.444,
+      "detrended_std_ppm": 1856.68
+    }
+  },
+  {
+    "kepid": 10666592,
+    "kepoi_name": "K00002.01",
+    "target_label": "Kepler-2 b",
+    "fits_files": [
+      {
+        "file": "kplr010666592-2009131105131_llc.fits",
+        "kepid": 10666592,
+        "object": "KIC 10666592",
+        "mission": "Kepler",
+        "quarter": 0,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 476
+      },
+      {
+        "file": "kplr010666592-2009166043257_llc.fits",
+        "kepid": 10666592,
+        "object": "KIC 10666592",
+        "mission": "Kepler",
+        "quarter": 1,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 1639
+      }
+    ],
+    "preprocessing_stats": {
+      "n_raw_cadences": 2115,
+      "n_quality_rejected": 243,
+      "n_invalid_rejected": 0,
+      "n_upper_outliers_rejected": 0,
+      "n_clean_cadences": 1872,
+      "n_segments": 3,
+      "baseline_days": 44.445,
+      "detrended_std_ppm": 1477.83
+    }
+  },
+  {
+    "kepid": 6922244,
+    "kepoi_name": "K00010.01",
+    "target_label": "Kepler-8 b",
+    "fits_files": [
+      {
+        "file": "kplr006922244-2009131105131_llc.fits",
+        "kepid": 6922244,
+        "object": "KIC 6922244",
+        "mission": "Kepler",
+        "quarter": 0,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 476
+      },
+      {
+        "file": "kplr006922244-2009166043257_llc.fits",
+        "kepid": 6922244,
+        "object": "KIC 6922244",
+        "mission": "Kepler",
+        "quarter": 1,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 1639
+      }
+    ],
+    "preprocessing_stats": {
+      "n_raw_cadences": 2115,
+      "n_quality_rejected": 210,
+      "n_invalid_rejected": 0,
+      "n_upper_outliers_rejected": 0,
+      "n_clean_cadences": 1905,
+      "n_segments": 3,
+      "baseline_days": 44.444,
+      "detrended_std_ppm": 1417.17
+    }
+  },
+  {
+    "kepid": 10526549,
+    "kepoi_name": "K00746.01",
+    "target_label": "Kepler-660 b",
+    "fits_files": [
+      {
+        "file": "kplr010526549-2009166043257_llc.fits",
+        "kepid": 10526549,
+        "object": "KIC 10526549",
+        "mission": "Kepler",
+        "quarter": 1,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 1639
+      },
+      {
+        "file": "kplr010526549-2009259160929_llc.fits",
+        "kepid": 10526549,
+        "object": "KIC 10526549",
+        "mission": "Kepler",
+        "quarter": 2,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 4354
+      }
+    ],
+    "preprocessing_stats": {
+      "n_raw_cadences": 5993,
+      "n_quality_rejected": 715,
+      "n_invalid_rejected": 0,
+      "n_upper_outliers_rejected": 2,
+      "n_clean_cadences": 5276,
+      "n_segments": 7,
+      "baseline_days": 126.955,
+      "detrended_std_ppm": 389.62
+    }
+  },
+  {
+    "kepid": 8552202,
+    "kepoi_name": "K00914.01",
+    "target_label": "K00914.01 (Cand)",
+    "fits_files": [
+      {
+        "file": "kplr008552202-2009166043257_llc.fits",
+        "kepid": 8552202,
+        "object": "KIC 8552202",
+        "mission": "Kepler",
+        "quarter": 1,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 1639
+      },
+      {
+        "file": "kplr008552202-2009259160929_llc.fits",
+        "kepid": 8552202,
+        "object": "KIC 8552202",
+        "mission": "Kepler",
+        "quarter": 2,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 4354
+      }
+    ],
+    "preprocessing_stats": {
+      "n_raw_cadences": 5993,
+      "n_quality_rejected": 2740,
+      "n_invalid_rejected": 0,
+      "n_upper_outliers_rejected": 3,
+      "n_clean_cadences": 3250,
+      "n_segments": 20,
+      "baseline_days": 126.894,
+      "detrended_std_ppm": 540.38
+    }
+  },
+  {
+    "kepid": 10419211,
+    "kepoi_name": "K00742.01",
+    "target_label": "K00742.01 (FP-EB)",
+    "fits_files": [
+      {
+        "file": "kplr010419211-2009166043257_llc.fits",
+        "kepid": 10419211,
+        "object": "KIC 10419211",
+        "mission": "Kepler",
+        "quarter": 1,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 1639
+      },
+      {
+        "file": "kplr010419211-2009259160929_llc.fits",
+        "kepid": 10419211,
+        "object": "KIC 10419211",
+        "mission": "Kepler",
+        "quarter": 2,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 4354
+      }
+    ],
+    "preprocessing_stats": {
+      "n_raw_cadences": 5993,
+      "n_quality_rejected": 732,
+      "n_invalid_rejected": 0,
+      "n_upper_outliers_rejected": 4,
+      "n_clean_cadences": 5257,
+      "n_segments": 7,
+      "baseline_days": 126.956,
+      "detrended_std_ppm": 1445.17
+    }
+  },
+  {
+    "kepid": 3554600,
+    "kepoi_name": "K00803.01",
+    "target_label": "K00803.01 (FP-NT)",
+    "fits_files": [
+      {
+        "file": "kplr003554600-2009259160929_llc.fits",
+        "kepid": 3554600,
+        "object": "KIC 3554600",
+        "mission": "Kepler",
+        "quarter": 2,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 4354
+      },
+      {
+        "file": "kplr003554600-2009350155506_llc.fits",
+        "kepid": 3554600,
+        "object": "KIC 3554600",
+        "mission": "Kepler",
+        "quarter": 3,
+        "obs_mode": "long cadence",
+        "bjdrefi": 2454833.0,
+        "n_cadences": 4370
+      }
+    ],
+    "preprocessing_stats": {
+      "n_raw_cadences": 8724,
+      "n_quality_rejected": 1419,
+      "n_invalid_rejected": 0,
+      "n_upper_outliers_rejected": 3,
+      "n_clean_cadences": 7302,
+      "n_segments": 12,
+      "baseline_days": 179.73,
+      "detrended_std_ppm": 630.45
+    }
+  }
+]

@@ -395,7 +395,7 @@ function App() {
   };
 
   const handleViewInMap = () => {
-    setCurrentPage("map");
+    setCurrentPage("logbook");
     setShowMessage(false);
   };
 

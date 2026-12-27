@@ -283,7 +283,7 @@ const ResultsCard: React.FC<ResultsCardProps> = ({ result, loading, onViewInMap 
                 className="w-full py-2.5 px-4 bg-[#0099FF] hover:bg-[#0EA5E9] text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
               >
                 <Globe className="w-4 h-4" strokeWidth={1.5} />
-                <span>Open in Galaxy Map</span>
+                <span>Open in Mission Logbook</span>
               </button>
             </div>
           )}

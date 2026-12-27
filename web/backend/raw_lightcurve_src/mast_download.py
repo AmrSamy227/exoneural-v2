@@ -1,15 +1,47 @@
 """NASA MAST Kepler long-cadence FITS light-curve downloader with local caching."""
 
+from contextlib import contextmanager
 import json
 import logging
 import os
+import threading
 import time
-from typing import Dict, List, Optional
+from typing import Callable, Dict, Iterator, List, Optional, TypeVar
+import uuid
 import requests
 
 logger = logging.getLogger(__name__)
 
 MAST_DOWNLOAD_URL = "https://mast.stsci.edu/api/v0.1/Download/file"
+_T = TypeVar("_T")
+_CACHE_LOCK = threading.Lock()
+_PORTAL_TIMEOUT_LOCK = threading.Lock()
+
+
+@contextmanager
+def _scoped_portal_timeout(observations_cls: object, timeout: int) -> Iterator[None]:
+    """Temporarily set Astroquery portal timeout without leaking to other operations."""
+    portal_conn = getattr(observations_cls, "_portal_api_connection", None)
+    if portal_conn is None or not hasattr(portal_conn, "TIMEOUT"):
+        yield
+        return
+    with _PORTAL_TIMEOUT_LOCK:
+        prev_timeout = portal_conn.TIMEOUT
+        portal_conn.TIMEOUT = timeout
+        try:
+            yield
+        finally:
+            portal_conn.TIMEOUT = prev_timeout
+
+
+class MastRetrievalError(RuntimeError):
+    """Structured MAST retrieval error preserving stage and user-safe message."""
+
+    def __init__(self, message: str, *, stage: str, kepid: int, http_status: Optional[int] = None):
+        super().__init__(message)
+        self.stage = stage
+        self.kepid = kepid
+        self.http_status = http_status
 
 
 def _sanitize_tls_env() -> None:
@@ -25,6 +57,78 @@ def format_kic_target(kepid: int) -> str:
     return f"kplr{int(kepid):09d}"
 
 
+def _extract_http_details(exc: Exception) -> tuple[Optional[int], Optional[str]]:
+    resp = getattr(exc, "response", None)
+    if resp is None:
+        return None, None
+    status = getattr(resp, "status_code", None)
+    snippet = None
+    try:
+        text = getattr(resp, "text", None)
+        if isinstance(text, str) and text.strip():
+            snippet = text.strip()[:300]
+    except Exception:
+        pass
+    return status, snippet
+
+
+def _is_permanent_error(exc: Exception) -> bool:
+    status, _ = _extract_http_details(exc)
+    if status is not None and 400 <= status < 500 and status != 429:
+        return True
+    if exc.__class__.__name__ in ("InvalidQueryError", "ValueError"):
+        return True
+    return False
+
+
+def _run_with_retry(
+    fn: Callable[[], _T],
+    *,
+    stage: str,
+    kepid: int,
+    target_name: str,
+    retries: int = 3,
+    base_delay: float = 1.5,
+) -> _T:
+    last_exc: Optional[Exception] = None
+    for attempt in range(1, max(1, retries) + 1):
+        try:
+            return fn()
+        except Exception as exc:
+            last_exc = exc
+            status, snippet = _extract_http_details(exc)
+            permanent = _is_permanent_error(exc)
+            logger.exception(
+                "MAST operation failed [stage=%s kepid=%s target=%s attempt=%d/%d http_status=%s permanent=%s response=%s]",
+                stage,
+                kepid,
+                target_name,
+                attempt,
+                retries,
+                status,
+                permanent,
+                snippet,
+            )
+            if permanent or attempt >= retries:
+                break
+            delay = min(base_delay * (2 ** (attempt - 1)), 10.0)
+            time.sleep(delay)
+
+    assert last_exc is not None
+    status, _ = _extract_http_details(last_exc)
+    if isinstance(last_exc, requests.exceptions.Timeout):
+        user_msg = f"NASA MAST timed out during {stage} for KIC {kepid}. Please retry shortly."
+    elif status is not None and status >= 500:
+        user_msg = f"NASA MAST service returned HTTP {status} during {stage} for KIC {kepid}. Please retry shortly."
+    elif status is not None and 400 <= status < 500:
+        user_msg = f"NASA MAST rejected the request (HTTP {status}) during {stage} for KIC {kepid}."
+    elif last_exc.__class__.__name__ == "RemoteServiceError":
+        user_msg = f"NASA MAST {stage} failed for KIC {kepid}: {last_exc}"
+    else:
+        user_msg = f"NASA MAST {stage} failed for KIC {kepid} due to a connection or service error. Please retry shortly."
+    raise MastRetrievalError(user_msg, stage=stage, kepid=kepid, http_status=status) from last_exc
+
+
 def _load_cache(cache_path: str) -> Dict[str, dict]:
     if os.path.exists(cache_path):
         try:
@@ -36,34 +140,55 @@ def _load_cache(cache_path: str) -> Dict[str, dict]:
 
 
 def _save_cache(cache_path: str, cache: Dict[str, dict]) -> None:
-    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
-    with open(cache_path, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(os.path.abspath(cache_path)), exist_ok=True)
+    tmp_cache = f"{cache_path}.{uuid.uuid4().hex}.tmp"
+    with open(tmp_cache, "w", encoding="utf-8") as f:
         json.dump(cache, f, indent=2)
+    os.replace(tmp_cache, cache_path)
 
 
 def query_kepler_llc_products(
     kepid: int,
     cache_path: Optional[str] = None,
     max_quarters: int = 2,
+    timeout: int = 30,
+    retries: int = 3,
 ) -> List[dict]:
     """Query NASA MAST for Kepler long-cadence (_llc.fits) light-curve products."""
     target_name = format_kic_target(kepid)
-    cache = _load_cache(cache_path) if cache_path else {}
-    if target_name in cache and cache[target_name].get("products"):
-        return cache[target_name]["products"][:max_quarters]
+    if cache_path:
+        with _CACHE_LOCK:
+            cache = _load_cache(cache_path)
+            if target_name in cache and cache[target_name].get("products"):
+                return cache[target_name]["products"][:max_quarters]
 
     _sanitize_tls_env()
     from astroquery.mast import Observations
 
-    obs = Observations.query_criteria(
-        obs_collection="Kepler",
-        target_name=target_name,
-        dataproduct_type="timeseries",
-    )
-    if len(obs) == 0:
-        return []
+    with _scoped_portal_timeout(Observations, timeout):
+        obs = _run_with_retry(
+            lambda: Observations.query_criteria(
+                obs_collection="Kepler",
+                target_name=target_name,
+                dataproduct_type="timeseries",
+            ),
+            stage="query_observations",
+            kepid=int(kepid),
+            target_name=target_name,
+            retries=retries,
+        )
+        if len(obs) == 0:
+            logger.info("MAST query returned 0 observations [kepid=%s target=%s]", kepid, target_name)
+            return []
 
-    products = Observations.get_product_list(obs)
+        products = _run_with_retry(
+            lambda: Observations.get_product_list(obs),
+            stage="get_product_list",
+            kepid=int(kepid),
+            target_name=target_name,
+            retries=retries,
+        )
+
     llc_rows = []
     seen_files = set()
     for row in products:
@@ -81,14 +206,16 @@ def query_kepler_llc_products(
 
     llc_rows.sort(key=lambda r: r["filename"])
     if cache_path:
-        cache[target_name] = {
-            "kepid": int(kepid),
-            "target_name": target_name,
-            "total_llc_available": len(llc_rows),
-            "products": llc_rows,
-            "queried_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        }
-        _save_cache(cache_path, cache)
+        with _CACHE_LOCK:
+            cache = _load_cache(cache_path)
+            cache[target_name] = {
+                "kepid": int(kepid),
+                "target_name": target_name,
+                "total_llc_available": len(llc_rows),
+                "products": llc_rows,
+                "queried_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            }
+            _save_cache(cache_path, cache)
 
     return llc_rows[:max_quarters]
 
@@ -103,12 +230,23 @@ def download_kepler_fits(
 ) -> List[str]:
     """Download up to `max_quarters` Kepler _llc.fits files for `kepid`, using disk cache."""
     _sanitize_tls_env()
-    target_dir = os.path.join(raw_dir, format_kic_target(kepid))
+    target_name = format_kic_target(kepid)
+    target_dir = os.path.join(raw_dir, target_name)
     os.makedirs(target_dir, exist_ok=True)
 
-    products = query_kepler_llc_products(kepid, cache_path=cache_path, max_quarters=max_quarters)
+    products = query_kepler_llc_products(
+        kepid,
+        cache_path=cache_path,
+        max_quarters=max_quarters,
+        timeout=min(timeout, 30),
+        retries=retries,
+    )
     if not products:
-        raise RuntimeError(f"No Kepler _llc.fits products found on MAST for KIC {kepid}")
+        raise MastRetrievalError(
+            f"No Kepler _llc.fits products found on MAST for KIC {kepid}",
+            stage="empty_results",
+            kepid=int(kepid),
+        )
 
     local_paths: List[str] = []
     for prod in products:
@@ -118,10 +256,10 @@ def download_kepler_fits(
             local_paths.append(dest)
             continue
 
-        last_err = None
-        for attempt in range(1, retries + 1):
+        def _download_one() -> str:
+            tmp_dest = f"{dest}.{uuid.uuid4().hex}.part"
             try:
-                logger.info("Downloading %s (attempt %d/%d)...", prod["filename"], attempt, retries)
+                logger.info("Downloading %s for KIC %s...", prod["filename"], kepid)
                 resp = requests.get(
                     MAST_DOWNLOAD_URL,
                     params={"uri": prod["dataURI"]},
@@ -129,21 +267,27 @@ def download_kepler_fits(
                     stream=True,
                 )
                 resp.raise_for_status()
-                tmp_dest = dest + ".part"
                 with open(tmp_dest, "wb") as f:
                     for chunk in resp.iter_content(chunk_size=65536):
                         if chunk:
                             f.write(chunk)
                 os.replace(tmp_dest, dest)
-                local_paths.append(dest)
-                last_err = None
-                break
-            except Exception as exc:
-                last_err = exc
-                logger.warning("Download failed for %s: %s", prod["filename"], exc)
-                time.sleep(1.5 * attempt)
+                return dest
+            except Exception:
+                if os.path.exists(tmp_dest):
+                    try:
+                        os.remove(tmp_dest)
+                    except OSError:
+                        pass
+                raise
 
-        if last_err is not None:
-            raise RuntimeError(f"Failed to download {prod['filename']}: {last_err}") from last_err
+        saved_path = _run_with_retry(
+            _download_one,
+            stage="fits_download",
+            kepid=int(kepid),
+            target_name=f"{target_name}/{prod['filename']}",
+            retries=retries,
+        )
+        local_paths.append(saved_path)
 
     return local_paths

@@ -344,7 +344,17 @@ class LightCurveJobManager:
             tpf_paths = sorted(glob.glob(os.path.join(kic_raw_dir, "tpf", "*_lpd-targ.fits*")))
             self._run_fits_pipeline(job_id, fits_paths, tpf_paths[0] if tpf_paths else None, f"KIC {kepid}", kepid, data_source, t0)
         except Exception as exc:
-            logger.error("Job %s (KIC %d) failed: %s", job_id, kepid, exc)
+            stage = getattr(exc, "stage", "acquire_mast_data")
+            http_status = getattr(exc, "http_status", None)
+            logger.exception(
+                "Job %s (KIC %d, target=%s) failed at stage=%s http_status=%s: %s",
+                job_id,
+                kepid,
+                kic_str,
+                stage,
+                http_status,
+                exc,
+            )
             self._update_job(job_id, status="FAILED", stage="Failed", error=str(exc))
 
     def _run_fits_pipeline(
@@ -549,5 +559,5 @@ class LightCurveJobManager:
             )
             logger.info("Job %s completed in %.2fs (%s -> %s)", job_id, result_payload["runtime_s"], label, vetting["assessment"])
         except Exception as exc:
-            logger.error("Job %s pipeline error: %s", job_id, exc)
+            logger.exception("Job %s pipeline error [label=%s kepid=%s]: %s", job_id, label, kepid, exc)
             self._update_job(job_id, status="FAILED", stage="Failed", error=str(exc))
